@@ -32,7 +32,7 @@ interface CharacterVaultProps {
   ) => Promise<void>;
   onUpdateCharacter: (characterId: string, patch: Partial<CharacterProfile>) => Promise<void>;
   onDeleteCharacter: (characterId: string) => Promise<void>;
-  onImportPob: (code: string, name?: string) => Promise<void>;
+  onImportPob: (code: string, options?: { name?: string; characterId?: string }) => Promise<void>;
   onSyncGgg: () => Promise<void>;
 }
 
@@ -56,6 +56,7 @@ export function CharacterVault({
   const [creating, setCreating] = useState(false);
   const [pobCode, setPobCode] = useState('');
   const [pobName, setPobName] = useState('');
+  const [pobUpdateExisting, setPobUpdateExisting] = useState(true);
   const [importingPob, setImportingPob] = useState(false);
 
   const [editId, setEditId] = useState(activeCharacter.id);
@@ -538,15 +539,18 @@ export function CharacterVault({
         </form>
       </div>
 
-      {/* Import from Path of Building 2 (PoB2) */}
+      {/* Import from Path of Building 2 (PoB2) / pobb.in */}
       <form
-        className="grimoire-card"
+        className="grimoire-card highlight"
         onSubmit={async (e) => {
           e.preventDefault();
           if (!pobCode.trim()) return;
           setImportingPob(true);
           try {
-            await onImportPob(pobCode.trim(), pobName.trim() || undefined);
+            await onImportPob(pobCode.trim(), {
+              name: pobName.trim() || undefined,
+              characterId: pobUpdateExisting ? activeCharacter.id : undefined,
+            });
             setPobCode('');
             setPobName('');
           } finally {
@@ -557,38 +561,60 @@ export function CharacterVault({
         <div className="card-header">
           <div>
             <h2 className="card-title">
-              <Download size={19} /> Import Real Character from Path of Building 2 (PoB2)
+              <Download size={19} /> Sync from Path of Building 2 / pobb.in
             </h2>
             <p className="card-subtitle">
-              Paste your PoB2 export string to automatically import Class, Ascendancy, Level, Life, ES, Spirit &amp; Resistances.
+              Paste a <strong>https://pobb.in/...</strong> share link or raw PoB2 export code to import
+              Level, Stats, Resistances, Skill Gems &amp; Equipped Gear.
             </p>
+          </div>
+          <div className="filter-row">
+            <button
+              type="button"
+              className={`pill-btn ${pobUpdateExisting ? 'active' : ''}`}
+              onClick={() => setPobUpdateExisting(true)}
+            >
+              Update {activeCharacter.name}
+            </button>
+            <button
+              type="button"
+              className={`pill-btn ${!pobUpdateExisting ? 'active' : ''}`}
+              onClick={() => setPobUpdateExisting(false)}
+            >
+              Add as New Exile
+            </button>
           </div>
         </div>
         <div className="grid-2" style={{ marginBottom: 12 }}>
+          <label className="field-label">
+            pobb.in Link or PoB2 Export Code
+            <input
+              type="text"
+              className="ark-input"
+              placeholder="https://pobb.in/AbCdEf123456 or eNrt..."
+              value={pobCode}
+              onChange={(e) => setPobCode(e.target.value)}
+            />
+          </label>
           <label className="field-label">
             Character Name (optional)
             <input
               type="text"
               className="ark-input"
               maxLength={40}
-              placeholder="Override imported name"
+              placeholder="Leave blank to keep existing / PoB2 name"
               value={pobName}
               onChange={(e) => setPobName(e.target.value)}
             />
           </label>
-          <label className="field-label">
-            PoB2 Export Code
-            <input
-              type="text"
-              className="ark-input"
-              placeholder="Paste base64 export code from PoB2..."
-              value={pobCode}
-              onChange={(e) => setPobCode(e.target.value)}
-            />
-          </label>
         </div>
         <button type="submit" className="btn btn-gold btn-sm" disabled={importingPob || !pobCode.trim()}>
-          <Download size={14} /> {importingPob ? 'Importing...' : 'Import PoB2 Character'}
+          <Download size={14} />{' '}
+          {importingPob
+            ? 'Syncing PoB2...'
+            : pobUpdateExisting
+              ? `Update ${activeCharacter.name} from PoB2`
+              : 'Import as New Character'}
         </button>
       </form>
 

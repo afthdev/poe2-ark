@@ -451,6 +451,7 @@ export class ArkStore {
         chaosRes: 0,
       },
       completedQuests: payload.completedQuests || [],
+      pobData: payload.pobData || null,
       notes: payload.notes || '',
       updatedAt: new Date().toISOString(),
     };
@@ -477,7 +478,9 @@ export class ArkStore {
     if (patch.targetBuildId !== undefined) target.targetBuildId = patch.targetBuildId;
     if (patch.stats !== undefined) target.stats = { ...target.stats, ...patch.stats };
     if (patch.completedQuests !== undefined) target.completedQuests = patch.completedQuests;
+    if (patch.pobData !== undefined) target.pobData = patch.pobData;
     if (patch.notes !== undefined) target.notes = patch.notes;
+    if (patch.source !== undefined) target.source = patch.source;
     if (patch.setActive) user.activeCharacterId = target.id;
     target.updatedAt = new Date().toISOString();
     user.rosterUpdatedAt = target.updatedAt;

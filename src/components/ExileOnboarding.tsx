@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Download, LogOut, Plus, Shield, Sparkles } from 'lucide-react';
+import { Download, ExternalLink, LogOut, Plus, Shield, Sparkles } from 'lucide-react';
 import { AttributeTriBar, ClassCrest, HERO_ARTWORK } from './PoEVisuals';
 import { POE2_CLASSES, getAscendanciesForClass } from '../data/classes';
 import { BUILD_GUIDES } from '../data/builds';
@@ -17,7 +17,7 @@ interface ExileOnboardingProps {
   onCreateCharacter: (
     payload: Omit<CharacterProfile, 'id' | 'source' | 'updatedAt'>,
   ) => Promise<void>;
-  onImportPob: (code: string, name?: string) => Promise<void>;
+  onImportPob: (code: string, options?: { name?: string; characterId?: string }) => Promise<void>;
   onLogout: () => Promise<void>;
 }
 
@@ -28,9 +28,14 @@ export function ExileOnboarding({
   onImportPob,
   onLogout,
 }: ExileOnboardingProps) {
-  const [mode, setMode] = useState<'create' | 'pob'>('create');
+  // PoB2 Import is the default primary experience
+  const [mode, setMode] = useState<'pob' | 'create'>('pob');
 
-  // Create form
+  // PoB2 import form
+  const [pobCode, setPobCode] = useState('');
+  const [pobName, setPobName] = useState('');
+
+  // Manual create form
   const [name, setName] = useState('');
   const [className, setClassName] = useState<PoeClassName>('Ranger');
   const [ascendancy, setAscendancy] = useState<AscendancyName>('None');
@@ -40,12 +45,25 @@ export function ExileOnboarding({
   const [coldRes, setColdRes] = useState(25);
   const [lightningRes, setLightningRes] = useState(25);
 
-  // PoB2 import form
-  const [pobCode, setPobCode] = useState('');
-  const [pobName, setPobName] = useState('');
-
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  async function handleImport(e: React.FormEvent) {
+    e.preventDefault();
+    if (!pobCode.trim()) {
+      setError('Paste your https://pobb.in/... share link or raw PoB2 export code first.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await onImportPob(pobCode.trim(), { name: pobName.trim() || undefined });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not import PoB2 build.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -84,27 +102,10 @@ export function ExileOnboarding({
     }
   }
 
-  async function handleImport(e: React.FormEvent) {
-    e.preventDefault();
-    if (!pobCode.trim()) {
-      setError('Paste your Path of Building 2 export code first.');
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      await onImportPob(pobCode.trim(), pobName.trim() || undefined);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not import PoB2 code.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <main className="auth-gate" style={{ padding: '26px 18px' }}>
       <div style={{ maxWidth: 980, width: '100%', display: 'flex', flexDirection: 'column', gap: 18 }}>
-        {/* Authenticated Steam / GGG Welcome Banner */}
+        {/* Authenticated Steam Welcome Banner */}
         <section
           className="visual-hero-banner"
           style={{ backgroundImage: `url('${HERO_ARTWORK}')` }}
@@ -141,12 +142,11 @@ export function ExileOnboarding({
                     )}
                   </div>
                   <h1 style={{ fontSize: '1.6rem', color: 'var(--gold-bright)' }}>
-                    Welcome, {user.displayName} — Add Your Real PoE 2 Exile
+                    Welcome, {user.displayName} — Sync Your Real PoE 2 Exile
                   </h1>
                   <p className="card-subtitle">
-                    Steam links your account identity, while PoE 2 character data lives on GGG’s servers.
-                    Set up your actual character below (or import from Path of Building 2) — everything saves
-                    to your account.
+                    Paste a <strong>pobb.in link</strong> or <strong>Path of Building 2 code</strong> to
+                    pull your real Class, Level, Life, ES, Resistances, Skill Gems &amp; Gear automatically.
                   </p>
                 </div>
               </div>
@@ -158,21 +158,10 @@ export function ExileOnboarding({
           </div>
         </section>
 
-        {/* Mode Switcher */}
+        {/* Primary Import & Setup Card */}
         <section className="grimoire-card highlight">
           <div className="filter-row" style={{ justifyContent: 'space-between', marginBottom: 16 }}>
             <div className="filter-row">
-              <button
-                type="button"
-                className={`pill-btn ${mode === 'create' ? 'active' : ''}`}
-                onClick={() => {
-                  setMode('create');
-                  setError(null);
-                }}
-              >
-                <Plus size={13} style={{ marginRight: 5, verticalAlign: '-2px' }} />
-                10-Second Visual Character Setup
-              </button>
               <button
                 type="button"
                 className={`pill-btn ${mode === 'pob' ? 'active' : ''}`}
@@ -182,28 +171,115 @@ export function ExileOnboarding({
                 }}
               >
                 <Download size={13} style={{ marginRight: 5, verticalAlign: '-2px' }} />
-                Import from Path of Building 2 (PoB2)
+                ★ Import via Path of Building 2 / pobb.in (Recommended)
+              </button>
+              <button
+                type="button"
+                className={`pill-btn ${mode === 'create' ? 'active' : ''}`}
+                onClick={() => {
+                  setMode('create');
+                  setError(null);
+                }}
+              >
+                <Plus size={13} style={{ marginRight: 5, verticalAlign: '-2px' }} />
+                Quick Manual Setup
               </button>
             </div>
 
             {providers.gggOAuthConfigured && (
               <a className="btn btn-sm btn-gold" href="/api/auth/ggg/start">
-                <Sparkles size={14} /> Link Live GGG PoE 2 Account
+                <Sparkles size={14} /> Connect GGG PoE 2 OAuth
               </a>
             )}
           </div>
 
           {error && (
             <div className="boss-box" role="alert" style={{ marginBottom: 14 }}>
-              <strong>Setup Error:</strong> {error}
+              <strong>Import Notice:</strong> {error}
             </div>
           )}
 
-          {mode === 'create' ? (
+          {mode === 'pob' ? (
+            <form onSubmit={handleImport} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              {/* Visual 4-Step PoB2 Guide */}
+              <div className="grid-4">
+                <div className="stat-tile">
+                  <span className="badge badge-gold" style={{ alignSelf: 'flex-start' }}>1. Open PoB2</span>
+                  <span style={{ fontSize: '0.8rem', color: 'var(--text-parchment)' }}>
+                    Launch{' '}
+                    <a
+                      href="https://pathofbuilding.community/"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Path of Building 2 <ExternalLink size={11} style={{ verticalAlign: '-1px' }} />
+                    </a>{' '}
+                    (free official community app).
+                  </span>
+                </div>
+                <div className="stat-tile">
+                  <span className="badge badge-gold" style={{ alignSelf: 'flex-start' }}>2. Pull Character</span>
+                  <span style={{ fontSize: '0.8rem', color: 'var(--text-parchment)' }}>
+                    Click <strong>Import/Export Build</strong> → sign in with your PoE/Steam account → import your Exile.
+                  </span>
+                </div>
+                <div className="stat-tile">
+                  <span className="badge badge-gold" style={{ alignSelf: 'flex-start' }}>3. Share Link</span>
+                  <span style={{ fontSize: '0.8rem', color: 'var(--text-parchment)' }}>
+                    Click <strong>Generate</strong> → <strong>Share (pobb.in)</strong> or <strong>Copy</strong> the raw code.
+                  </span>
+                </div>
+                <div className="stat-tile">
+                  <span className="badge badge-teal" style={{ alignSelf: 'flex-start' }}>4. Paste Here</span>
+                  <span style={{ fontSize: '0.8rem', color: 'var(--text-parchment)' }}>
+                    We auto-import your <strong>Level, Stats, Resistances, Skill Gems &amp; Equipped Gear</strong>!
+                  </span>
+                </div>
+              </div>
+
+              <label className="field-label">
+                Paste https://pobb.in/... Share Link OR Raw PoB2 Export Code
+                <textarea
+                  className="ark-textarea"
+                  rows={3}
+                  required
+                  placeholder="https://pobb.in/AbCdEf123456   OR   eNrtW1tv2zYQf..."
+                  value={pobCode}
+                  onChange={(e) => setPobCode(e.target.value)}
+                />
+              </label>
+
+              <label className="field-label" style={{ maxWidth: 360 }}>
+                Character Name Override (optional)
+                <input
+                  type="text"
+                  className="ark-input"
+                  maxLength={40}
+                  placeholder="Leave blank to use PoB2 character name"
+                  value={pobName}
+                  onChange={(e) => setPobName(e.target.value)}
+                />
+              </label>
+
+              <div className="filter-row">
+                <button
+                  type="submit"
+                  className="btn btn-gold"
+                  style={{ padding: '11px 22px' }}
+                  disabled={busy || !pobCode.trim()}
+                >
+                  <Download size={16} /> {busy ? 'Decoding Your Exile...' : 'Import My Real Character'}
+                </button>
+                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                  You can re-sync anytime as you level up without losing quest progress.
+                </span>
+              </div>
+            </form>
+          ) : (
             <form onSubmit={handleCreate} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <div>
                 <span className="stat-label" style={{ display: 'block', marginBottom: 8 }}>
-                  1. Pick Your Path of Exile 2 Class
+                  Pick Your Path of Exile 2 Class
                 </span>
                 <div className="class-gallery-grid">
                   {POE2_CLASSES.map((cls) => (
@@ -288,33 +364,15 @@ export function ExileOnboarding({
               <div className="grid-3">
                 <label className="field-label">
                   Fire Res: {fireRes}%
-                  <input
-                    type="range"
-                    min={-60}
-                    max={90}
-                    value={fireRes}
-                    onChange={(e) => setFireRes(Number(e.target.value))}
-                  />
+                  <input type="range" min={-60} max={90} value={fireRes} onChange={(e) => setFireRes(Number(e.target.value))} />
                 </label>
                 <label className="field-label">
                   Cold Res: {coldRes}%
-                  <input
-                    type="range"
-                    min={-60}
-                    max={90}
-                    value={coldRes}
-                    onChange={(e) => setColdRes(Number(e.target.value))}
-                  />
+                  <input type="range" min={-60} max={90} value={coldRes} onChange={(e) => setColdRes(Number(e.target.value))} />
                 </label>
                 <label className="field-label">
                   Lightning Res: {lightningRes}%
-                  <input
-                    type="range"
-                    min={-60}
-                    max={90}
-                    value={lightningRes}
-                    onChange={(e) => setLightningRes(Number(e.target.value))}
-                  />
+                  <input type="range" min={-60} max={90} value={lightningRes} onChange={(e) => setLightningRes(Number(e.target.value))} />
                 </label>
               </div>
 
@@ -325,62 +383,6 @@ export function ExileOnboarding({
                 disabled={busy || name.trim().length < 2}
               >
                 <Sparkles size={16} /> {busy ? 'Saving Your Exile...' : 'Start Guiding My Exile'}
-              </button>
-            </form>
-          ) : (
-            <form onSubmit={handleImport} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <div className="grid-3">
-                <div className="stat-tile">
-                  <span className="badge badge-gold" style={{ alignSelf: 'flex-start' }}>Step 1</span>
-                  <span style={{ fontSize: '0.82rem' }}>
-                    Open <strong>Path of Building 2</strong> and import your character via GGG login.
-                  </span>
-                </div>
-                <div className="stat-tile">
-                  <span className="badge badge-gold" style={{ alignSelf: 'flex-start' }}>Step 2</span>
-                  <span style={{ fontSize: '0.82rem' }}>
-                    Click <strong>Import/Export Build → Generate → Copy</strong>.
-                  </span>
-                </div>
-                <div className="stat-tile">
-                  <span className="badge badge-gold" style={{ alignSelf: 'flex-start' }}>Step 3</span>
-                  <span style={{ fontSize: '0.82rem' }}>
-                    Paste the export code below to auto-fill Class, Level, Life, ES, Spirit &amp; Resistances!
-                  </span>
-                </div>
-              </div>
-
-              <label className="field-label">
-                Character Name (optional — overrides default imported name)
-                <input
-                  type="text"
-                  className="ark-input"
-                  maxLength={40}
-                  placeholder="e.g., MyRealExile"
-                  value={pobName}
-                  onChange={(e) => setPobName(e.target.value)}
-                />
-              </label>
-
-              <label className="field-label">
-                Path of Building 2 Export Code
-                <textarea
-                  className="ark-textarea"
-                  rows={4}
-                  required
-                  placeholder="eNrtW1tv2zYQf..."
-                  value={pobCode}
-                  onChange={(e) => setPobCode(e.target.value)}
-                />
-              </label>
-
-              <button
-                type="submit"
-                className="btn btn-gold"
-                style={{ alignSelf: 'flex-start', padding: '11px 20px' }}
-                disabled={busy || !pobCode.trim()}
-              >
-                <Download size={16} /> {busy ? 'Importing PoB2 Exile...' : 'Import Character from PoB2'}
               </button>
             </form>
           )}

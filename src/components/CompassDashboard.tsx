@@ -1,10 +1,13 @@
+import { useState } from 'react';
 import {
   ArrowRight,
   Award,
   CheckCircle2,
   ChevronDown,
   Compass,
+  Download,
   Flame,
+  Shield,
   ShieldAlert,
   Sparkles,
   Swords,
@@ -27,9 +30,23 @@ interface CompassDashboardProps {
   character: CharacterProfile;
   onNavigate: (tab: AppTab, opts?: { act?: number; questId?: string }) => void;
   onQuickUpdate: (patch: Partial<CharacterProfile>) => Promise<void>;
+  onSyncPob: (code: string, options?: { name?: string; characterId?: string }) => Promise<void>;
 }
 
-export function CompassDashboard({ character, onNavigate, onQuickUpdate }: CompassDashboardProps) {
+export function CompassDashboard({
+  character,
+  onNavigate,
+  onQuickUpdate,
+  onSyncPob,
+}: CompassDashboardProps) {
+  const [gemView, setGemView] = useState<'pob' | 'target'>(
+    character.pobData?.skills?.length ? 'pob' : 'target',
+  );
+  const [pobModalOpen, setPobModalOpen] = useState(false);
+  const [pobInput, setPobInput] = useState('');
+  const [pobBusy, setPobBusy] = useState(false);
+  const [pobError, setPobError] = useState<string | null>(null);
+
   const diag = analyzeCharacter(character);
   const { bonusProgress } = diag;
   const actArt = ACT_ARTWORK[character.currentAct] || ACT_ARTWORK[1];
@@ -103,6 +120,16 @@ export function CompassDashboard({ character, onNavigate, onQuickUpdate }: Compa
               <button
                 type="button"
                 className="btn btn-sm btn-gold"
+                onClick={() => {
+                  setPobError(null);
+                  setPobModalOpen(true);
+                }}
+              >
+                <Download size={14} /> Sync PoB2 / pobb.in
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
                 onClick={() => onQuickUpdate({ level: Math.min(100, character.level + 1) })}
               >
                 +1 Level
@@ -231,28 +258,89 @@ export function CompassDashboard({ character, onNavigate, onQuickUpdate }: Compa
           <div className="card-header">
             <div>
               <h2 className="card-title">
-                <Swords size={19} /> Active Skill Socket Chain
+                <Swords size={19} />{' '}
+                {gemView === 'pob' && character.pobData?.skills?.length
+                  ? 'Your Imported PoB2 Gems'
+                  : 'Target Skill Socket Chain'}
               </h2>
               <p className="card-subtitle">
-                {diag.activeBuild
-                  ? `${diag.activeBuild.title} · ${activeStage?.stageLabel}`
-                  : 'Select a target build in Build Forge'}
+                {gemView === 'pob' && character.pobData?.skills?.length
+                  ? character.pobData.dps
+                    ? `Imported PoB2 DPS: ${character.pobData.dps.toLocaleString()}`
+                    : 'Synced directly from your Path of Building 2 export'
+                  : diag.activeBuild
+                    ? `${diag.activeBuild.title} · ${activeStage?.stageLabel}`
+                    : 'Select a target build in Build Forge'}
               </p>
             </div>
-            <button type="button" className="btn btn-sm" onClick={() => onNavigate('builds')}>
-              Build Forge
-            </button>
+            <div className="filter-row">
+              {character.pobData?.skills && character.pobData.skills.length > 0 && (
+                <>
+                  <button
+                    type="button"
+                    className={`pill-btn ${gemView === 'pob' ? 'active' : ''}`}
+                    onClick={() => setGemView('pob')}
+                  >
+                    My PoB2
+                  </button>
+                  <button
+                    type="button"
+                    className={`pill-btn ${gemView === 'target' ? 'active' : ''}`}
+                    onClick={() => setGemView('target')}
+                  >
+                    Recommended
+                  </button>
+                </>
+              )}
+              <button type="button" className="btn btn-sm" onClick={() => onNavigate('builds')}>
+                Forge
+              </button>
+            </div>
           </div>
 
-          {activeStage && (
+          {gemView === 'pob' && character.pobData?.skills?.length ? (
             <GemSocketChain
-              primarySkill={activeStage.primarySkill}
-              supports={activeStage.supports}
-              spiritAuras={activeStage.spiritAuras}
+              primarySkill={character.pobData.skills[0].mainSkill}
+              supports={character.pobData.skills[0].supports}
+              spiritAuras={character.pobData.skills.slice(1).map((s) => s.mainSkill)}
             />
+          ) : (
+            activeStage && (
+              <GemSocketChain
+                primarySkill={activeStage.primarySkill}
+                supports={activeStage.supports}
+                spiritAuras={activeStage.spiritAuras}
+              />
+            )
           )}
         </section>
       </div>
+
+      {/* Equipped Gear Strip (shown when imported via PoB2) */}
+      {character.pobData?.gear && character.pobData.gear.length > 0 && (
+        <section className="grimoire-card">
+          <div className="card-header" style={{ marginBottom: 10 }}>
+            <h2 className="card-title">
+              <Shield size={18} /> Equipped Gear (Synced from PoB2)
+            </h2>
+            {character.pobData.dps && (
+              <span className="badge badge-gold">
+                PoB2 DPS: {character.pobData.dps.toLocaleString()}
+              </span>
+            )}
+          </div>
+          <div className="class-gallery-grid">
+            {character.pobData.gear.map((item) => (
+              <div key={`${item.slot}-${item.itemName}`} className="stat-tile">
+                <span className="stat-label">{item.slot}</span>
+                <strong style={{ fontSize: '0.82rem', color: 'var(--gold-bright)' }}>
+                  {item.itemName}
+                </strong>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Compact Scannable Priority Directives */}
       <section className="grimoire-card">
@@ -381,6 +469,62 @@ export function CompassDashboard({ character, onNavigate, onQuickUpdate }: Compa
           </div>
         </section>
       </div>
+
+      {/* Accessible Quick PoB2 Sync Modal */}
+      {pobModalOpen && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pob-sync-title">
+          <form
+            className="modal-card"
+            style={{ maxWidth: 520 }}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!pobInput.trim()) return;
+              setPobBusy(true);
+              setPobError(null);
+              try {
+                await onSyncPob(pobInput.trim(), { characterId: character.id });
+                setPobInput('');
+                setPobModalOpen(false);
+                setGemView('pob');
+              } catch (err) {
+                setPobError(err instanceof Error ? err.message : 'Sync failed.');
+              } finally {
+                setPobBusy(false);
+              }
+            }}
+          >
+            <h3 id="pob-sync-title" style={{ color: 'var(--gold-bright)' }}>
+              Update {character.name} from Path of Building 2
+            </h3>
+            <p style={{ fontSize: '0.84rem', color: 'var(--text-parchment)' }}>
+              Paste a fresh <strong>https://pobb.in/...</strong> share link or raw PoB2 export code.
+              Updates your Level, Life, ES, Spirit, Resistances, Gems &amp; Gear while keeping all checked
+              campaign quests intact.
+            </p>
+            {pobError && (
+              <div className="boss-box" role="alert">
+                {pobError}
+              </div>
+            )}
+            <textarea
+              className="ark-textarea"
+              rows={3}
+              required
+              placeholder="https://pobb.in/AbCdEf123456   OR   eNrtW1tv2zYQf..."
+              value={pobInput}
+              onChange={(e) => setPobInput(e.target.value)}
+            />
+            <div className="filter-row" style={{ justifyContent: 'flex-end' }}>
+              <button type="button" className="btn btn-sm" onClick={() => setPobModalOpen(false)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-sm btn-gold" disabled={pobBusy || !pobInput.trim()}>
+                <Download size={14} /> {pobBusy ? 'Syncing...' : 'Sync PoB2 Data'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

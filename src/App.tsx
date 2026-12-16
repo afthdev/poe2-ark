@@ -218,15 +218,22 @@ export function App() {
     }
   }
 
-  async function handleImportPob(code: string, name?: string) {
+  async function handleImportPob(
+    code: string,
+    options?: { name?: string; characterId?: string },
+  ) {
     try {
-      const res = await importPobCharacter(code, name);
+      const res = await importPobCharacter(code, options);
       setCharacters(res.characters);
       setActiveCharacterId(res.activeCharacterId);
       const imported = res.character;
       if (imported) {
         setSelectedAct(imported.currentAct);
-        showToast(`Imported ${imported.name} (Lv ${imported.level} ${imported.className}) from PoB2!`);
+        showToast(
+          options?.characterId
+            ? `Updated ${imported.name} (Lv ${imported.level} ${imported.className}) from PoB2!`
+            : `Imported ${imported.name} (Lv ${imported.level} ${imported.className}) from PoB2!`,
+        );
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : 'PoB2 import failed.';
@@ -407,6 +414,7 @@ export function App() {
               character={activeCharacter}
               onNavigate={handleNavigate}
               onQuickUpdate={handleUpdateActive}
+              onSyncPob={handleImportPob}
             />
           )}
 

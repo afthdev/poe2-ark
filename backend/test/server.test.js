@@ -6,7 +6,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { createAppServer } from '../server.js';
 import { signSessionToken, verifySessionToken } from '../lib/security.js';
-import { parsePob2Code } from '../lib/pobImport.js';
+import { parsePob2Code, resolvePobInput } from '../lib/pobImport.js';
 
 async function startTestServer() {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'poe2-ark-test-'));
@@ -159,7 +159,7 @@ test('Steam user starts with empty roster (never fake demo character) and PoB2 i
     assert.equal(steamUser.characters.length, 0);
     assert.equal(steamUser.activeCharacterId, null);
 
-    // Valid compressed PoB2 XML
+    // Valid compressed PoB2 XML with skills, gear, and DPS
     const sampleXml = `
       <PathOfBuilding>
         <Build level="54" className="Monk" ascendClassName="Invoker" characterName="StormFist">
@@ -170,7 +170,26 @@ test('Steam user starts with empty roster (never fake demo character) and PoB2 i
           <PlayerStat stat="ColdResist" value="71"/>
           <PlayerStat stat="LightningResist" value="68"/>
           <PlayerStat stat="ChaosResist" value="12"/>
+          <PlayerStat stat="CombinedDPS" value="28450"/>
         </Build>
+        <Skills>
+          <Skill enabled="true">
+            <Gem nameSpec="Ice Strike" enabled="true"/>
+            <Gem nameSpec="Martial Tempo" enabled="true"/>
+            <Gem nameSpec="Cold Infusion" enabled="true"/>
+          </Skill>
+          <Skill enabled="true">
+            <Gem nameSpec="Herald of Ice" enabled="true"/>
+          </Skill>
+        </Skills>
+        <Items>
+          <Item id="1">
+Rarity: RARE
+Tempest Pillar
+Gothic Quarterstaff
+          </Item>
+          <Slot name="Weapon 1" itemId="1"/>
+        </Items>
       </PathOfBuilding>
     `;
     const code = zlib.deflateSync(Buffer.from(sampleXml, 'utf-8')).toString('base64url');
@@ -182,6 +201,14 @@ test('Steam user starts with empty roster (never fake demo character) and PoB2 i
     assert.equal(parsed.character.level, 54);
     assert.equal(parsed.character.stats.life, 1840);
     assert.equal(parsed.character.stats.lightningRes, 68);
+    assert.equal(parsed.character.pobData.dps, 28450);
+    assert.equal(parsed.character.pobData.skills[0].mainSkill, 'Ice Strike');
+    assert.deepEqual(parsed.character.pobData.skills[0].supports, ['Martial Tempo', 'Cold Infusion']);
+    assert.equal(parsed.character.pobData.gear[0].itemName, 'Tempest Pillar');
+
+    // SSRF guard: non-pobb.in URLs strictly rejected
+    const ssrf = await resolvePobInput('http://169.254.169.254/latest/meta-data/');
+    assert.ok(ssrf.error);
 
     // Invalid code rejected
     const bad = parsePob2Code('not-a-valid-pob-code!!!');

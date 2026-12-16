@@ -49,6 +49,24 @@ export interface CharacterStats {
   chaosRes: number;
 }
 
+export interface PobSkillGroup {
+  mainSkill: string;
+  supports: string[];
+}
+
+export interface PobGearItem {
+  slot: string;
+  itemName: string;
+}
+
+export interface PobSnapshot {
+  dps: number | null;
+  skills: PobSkillGroup[];
+  gear: PobGearItem[];
+  sourceUrl: string | null;
+  importedAt: string;
+}
+
 export interface CharacterProfile {
   id: string;
   name: string;
@@ -60,6 +78,7 @@ export interface CharacterProfile {
   source: 'demo' | 'manual' | 'ggg' | 'pob';
   targetBuildId: string | null;
   stats: CharacterStats;
+  pobData?: PobSnapshot | null;
   completedQuests: string[];
   notes: string;
   updatedAt: string;

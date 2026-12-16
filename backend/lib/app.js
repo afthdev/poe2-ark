@@ -31,7 +31,7 @@ import {
   fetchGggPoe2Characters,
   verifySteamOpenIdCallback,
 } from './authProviders.js';
-import { parsePob2Code } from './pobImport.js';
+import { parsePob2Code, resolvePobInput } from './pobImport.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -470,10 +470,38 @@ export function createRequestHandler(options = {}) {
 
         if (method === 'POST' && pathname === '/api/characters/import-pob') {
           const body = await readJsonBody(req);
-          const parsed = parsePob2Code(body?.code, body?.name || '');
+          const resolved = await resolvePobInput(body?.code);
+          if (resolved.error) {
+            return sendJson(res, 400, { error: resolved.error });
+          }
+          const parsed = parsePob2Code(resolved.rawCode, body?.name || '', resolved.sourceUrl);
           if (parsed.error) {
             return sendJson(res, 400, { error: parsed.error });
           }
+
+          // Optional: update existing character in-place while preserving campaign quest progress!
+          if (body?.characterId && isValidSafeId(body.characterId)) {
+            const updated = store.updateCharacter(auth.user.id, body.characterId, {
+              name: body?.name ? parsed.character.name : undefined,
+              className: parsed.character.className,
+              ascendancy: parsed.character.ascendancy,
+              level: parsed.character.level,
+              stats: parsed.character.stats,
+              pobData: parsed.character.pobData,
+              source: 'pob',
+              setActive: true,
+            });
+            if (!updated) {
+              return sendJson(res, 404, { error: 'Target character not found.' });
+            }
+            attachSessionCookies(res, auth.session, auth.user, isHttps);
+            return sendJson(res, 200, {
+              character: updated,
+              activeCharacterId: auth.user.activeCharacterId,
+              characters: auth.user.characters,
+            });
+          }
+
           const created = store.createCharacter(auth.user.id, parsed.character);
           attachSessionCookies(res, auth.session, auth.user, isHttps);
           return sendJson(res, 201, {
