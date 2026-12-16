@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Flame, Search, Sparkles } from 'lucide-react';
+import { ClassCrest, HERO_ARTWORK } from './PoEVisuals';
 import { PATCH_RELEASES } from '../data/patches';
 import type { CharacterProfile, PatchChange } from '../types/poe2';
 
@@ -14,56 +15,86 @@ export function PatchChronicles({ character }: PatchChroniclesProps) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      <section className="grimoire-card">
-        <div className="card-header">
-          <div>
-            <h1 className="card-title">
-              <Flame size={20} /> Patch Chronicles &amp; Meta Updates
-            </h1>
-            <p className="card-subtitle">
-              Track every major Path of Exile 2 update from Early Access to{' '}
-              <strong>1.0 Conquerors of Wraeclast</strong> and see what directly impacts{' '}
-              <strong>
-                {character.name} ({character.className})
-              </strong>
-              .
-            </p>
+      {/* 1.0 Visual Showcase Hero */}
+      <section
+        className="visual-hero-banner"
+        style={{ backgroundImage: `url('${HERO_ARTWORK}')` }}
+      >
+        <div className="visual-hero-overlay">
+          <div className="hud-row">
+            <div>
+              <div className="filter-row" style={{ marginBottom: 8 }}>
+                <span className="badge badge-gold">
+                  <Sparkles size={12} /> Latest: v1.0.0c
+                </span>
+                <span className="badge badge-spirit">Full Release · Dec 2026</span>
+              </div>
+              <h1 style={{ fontSize: '1.75rem', color: 'var(--gold-bright)' }}>
+                Patch Chronicles — Conquerors of Wraeclast
+              </h1>
+              <p className="card-subtitle">
+                Auto-highlighted for <strong>{character.name}</strong> ({character.className}).
+              </p>
+            </div>
+            <ClassCrest className={character.className} size={58} />
           </div>
-          <label className="filter-row" style={{ fontSize: '0.84rem', cursor: 'pointer' }}>
+
+          <div className="grid-4">
+            <div className="stat-tile">
+              <span className="stat-label">Full Campaign</span>
+              <span className="stat-value" style={{ color: 'var(--gold-bright)' }}>6 Acts</span>
+            </div>
+            <div className="stat-tile">
+              <span className="stat-label">Classes / Ascendancies</span>
+              <span className="stat-value" style={{ color: 'var(--teal)' }}>10 / 26</span>
+            </div>
+            <div className="stat-tile">
+              <span className="stat-label">Endgame Atlas Tree</span>
+              <span className="stat-value" style={{ color: 'var(--spirit)' }}>75 Pts</span>
+            </div>
+            <div className="stat-tile">
+              <span className="stat-label">New 1.0 Weapons</span>
+              <span className="stat-value" style={{ fontSize: '1rem' }}>Swords &amp; Daggers</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Filter Bar */}
+      <section className="filter-row" style={{ justifyContent: 'space-between' }}>
+        <div className="filter-row">
+          {(
+            [
+              'All',
+              'Campaign',
+              'Classes & Skills',
+              'Passive Tree',
+              'Ailments & Combat',
+              'Endgame & Atlas',
+              'QoL & Bugfixes',
+            ] as const
+          ).map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              className={`pill-btn ${category === cat ? 'active' : ''}`}
+              onClick={() => setCategory(cat)}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+
+        <div className="filter-row">
+          <label className="filter-row" style={{ fontSize: '0.82rem', cursor: 'pointer' }}>
             <input
               type="checkbox"
               checked={onlyMyClass}
               onChange={(e) => setOnlyMyClass(e.target.checked)}
             />
-            Only highlight changes affecting {character.className}
+            {character.className} Only
           </label>
-        </div>
-
-        <div className="filter-row" style={{ justifyContent: 'space-between' }}>
-          <div className="filter-row">
-            {(
-              [
-                'All',
-                'Campaign',
-                'Classes & Skills',
-                'Passive Tree',
-                'Ailments & Combat',
-                'Endgame & Atlas',
-                'QoL & Bugfixes',
-              ] as const
-            ).map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                className={`pill-btn ${category === cat ? 'active' : ''}`}
-                onClick={() => setCategory(cat)}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
-
-          <div style={{ position: 'relative', minWidth: 220 }}>
+          <div style={{ position: 'relative', minWidth: 200 }}>
             <Search
               size={15}
               style={{
@@ -78,7 +109,7 @@ export function PatchChronicles({ character }: PatchChroniclesProps) {
               type="search"
               className="ark-input"
               style={{ paddingLeft: 32 }}
-              placeholder="Search Shadow, Bleed, Act 5..."
+              placeholder="Search Shadow, Bleed..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -86,6 +117,7 @@ export function PatchChronicles({ character }: PatchChroniclesProps) {
         </div>
       </section>
 
+      {/* Release Timeline Cards */}
       <div style={{ display: 'grid', gap: 16 }}>
         {PATCH_RELEASES.map((patch) => {
           const matchingChanges = patch.changes.filter((chg) => {
@@ -116,7 +148,7 @@ export function PatchChronicles({ character }: PatchChroniclesProps) {
                 <div>
                   <div className="filter-row" style={{ marginBottom: 6 }}>
                     <span className="badge badge-gold">
-                      <Sparkles size={12} /> Version {patch.version}
+                      <Flame size={12} /> v{patch.version}
                     </span>
                     <span
                       className={`badge ${
@@ -132,18 +164,27 @@ export function PatchChronicles({ character }: PatchChroniclesProps) {
                     <span className="badge">{patch.releaseDate}</span>
                   </div>
                   <h2 style={{ fontSize: '1.25rem', color: 'var(--gold-bright)' }}>{patch.title}</h2>
-                  <p className="card-subtitle">{patch.tldr}</p>
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gap: 10 }}>
+              <div className="grid-2">
                 {matchingChanges.map((chg) => {
                   const impactsChar = chg.affectedClasses?.includes(character.className);
+                  const borderColor =
+                    chg.impactLevel === 'Major'
+                      ? '#b084f7'
+                      : chg.impactLevel === 'Buff'
+                        ? '#4ec4b8'
+                        : chg.impactLevel === 'Rework'
+                          ? '#eea347'
+                          : '#dfb863';
+
                   return (
                     <div
                       key={chg.headline}
                       className="stat-tile"
                       style={{
+                        borderLeft: `3px solid ${borderColor}`,
                         borderColor: impactsChar ? 'var(--border-gold)' : undefined,
                       }}
                     >
@@ -163,13 +204,11 @@ export function PatchChronicles({ character }: PatchChroniclesProps) {
                         </span>
                         <span className="badge">{chg.category}</span>
                         {impactsChar && (
-                          <span className="badge badge-gold">
-                            Affects Your {character.className}
-                          </span>
+                          <span className="badge badge-gold">Your {character.className}</span>
                         )}
                       </div>
-                      <strong style={{ fontSize: '0.94rem' }}>{chg.headline}</strong>
-                      <p style={{ fontSize: '0.85rem', color: 'var(--text-parchment)' }}>
+                      <strong style={{ fontSize: '0.92rem' }}>{chg.headline}</strong>
+                      <p style={{ fontSize: '0.82rem', color: 'var(--text-parchment)' }}>
                         {chg.detail}
                       </p>
                     </div>

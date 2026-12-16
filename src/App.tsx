@@ -16,6 +16,7 @@ import { CharacterVault } from './components/CharacterVault';
 import { CompassDashboard } from './components/CompassDashboard';
 import { MechanicsCodex } from './components/MechanicsCodex';
 import { PatchChronicles } from './components/PatchChronicles';
+import { ClassCrest } from './components/PoEVisuals';
 import {
   createCharacter,
   deleteCharacter,
@@ -262,13 +263,18 @@ export function App() {
 
         <div className="sidebar-char-card">
           <div className="sidebar-char-top">
-            <span className="sidebar-char-name">{activeCharacter.name}</span>
-            <span className="badge badge-gold">Lv {activeCharacter.level}</span>
-          </div>
-          <div className="sidebar-char-meta">
-            {activeCharacter.className}
-            {activeCharacter.ascendancy !== 'None' ? ` · ${activeCharacter.ascendancy}` : ''} ·{' '}
-            {activeCharacter.currentAct === 7 ? 'Endgame' : `Act ${activeCharacter.currentAct}`}
+            <ClassCrest className={activeCharacter.className} size={42} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                <span className="sidebar-char-name">{activeCharacter.name}</span>
+                <span className="badge badge-gold">Lv {activeCharacter.level}</span>
+              </div>
+              <div className="sidebar-char-meta">
+                {activeCharacter.className}
+                {activeCharacter.ascendancy !== 'None' ? ` · ${activeCharacter.ascendancy}` : ''} ·{' '}
+                {activeCharacter.currentAct === 7 ? 'Endgame' : `Act ${activeCharacter.currentAct}`}
+              </div>
+            </div>
           </div>
           <select
             aria-label="Switch active character"

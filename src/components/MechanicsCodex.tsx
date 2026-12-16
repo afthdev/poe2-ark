@@ -1,20 +1,47 @@
 import { useState } from 'react';
-import { BookOpen, Calculator, CheckCircle2, Search, ShieldAlert } from 'lucide-react';
+import { BookOpen, Calculator, CheckCircle2, ChevronDown, Flame, Search, ShieldAlert } from 'lucide-react';
+import { CurrencyOrbIcon, LifeEsGlobe } from './PoEVisuals';
 import { MECHANICS_CODEX } from '../data/mechanics';
 import type { MechanicTopic } from '../types/poe2';
 
 type DepthMode = 'newbie' | 'pro' | 'both';
+
+const CURRENCY_LADDER: Array<{
+  orb: 'transmute' | 'augment' | 'regal' | 'exalted' | 'chaos' | 'divine' | 'artificer';
+  name: string;
+  tier: string;
+  rule: string;
+}> = [
+  { orb: 'transmute', name: 'Transmutation', tier: 'White → Blue', rule: 'Spam on weapons & boots' },
+  { orb: 'augment', name: 'Augmentation', tier: '+2nd Blue Mod', rule: 'Use freely in Acts 1–6' },
+  { orb: 'regal', name: 'Regal Orb', tier: 'Blue → Yellow', rule: 'Upgrade strong 2-mod gear' },
+  { orb: 'exalted', name: 'Exalted Orb', tier: '+Yellow Mod', rule: 'Craft upgrades & trade' },
+  { orb: 'artificer', name: 'Artificer’s', tier: '+1 Rune Socket', rule: 'Salvage socketed drops!' },
+  { orb: 'chaos', name: 'Chaos Orb', tier: 'Swap 1 Mod', rule: 'Save for endgame bases' },
+  { orb: 'divine', name: 'Divine Orb', tier: 'Reroll Values', rule: 'HOARD! Endgame currency' },
+];
+
+const AILMENT_CARDS = [
+  { name: 'Poison (1.0)', badge: '4s Fixed', color: '#4cd97b', rule: 'Scales from Physical + Chaos hit. Stackable with Assassin/Comorbidity.' },
+  { name: 'Ignite (1.0)', badge: '5s Fixed', color: '#ff7043', rule: 'Scales from huge single Fire hits (Volcano / Flameblast).' },
+  { name: 'Bleed (1.0)', badge: 'Heavy Buff', color: '#e85454', rule: 'Pure Physical DoT; Aggravated Bleed deals full moving bonus on bosses.' },
+  { name: 'Shock', badge: '+20% Dmg', color: '#ffd54f', rule: 'Lightning ailment—makes bosses take 20%+ MORE damage from all hits.' },
+  { name: 'Freeze', badge: 'Boss Stun', color: '#4fc3f7', rule: 'Cold buildup locks bosses completely still for free burst windows.' },
+];
 
 export function MechanicsCodex() {
   const [depth, setDepth] = useState<DepthMode>('newbie');
   const [category, setCategory] = useState<'All' | MechanicTopic['category']>('All');
   const [search, setSearch] = useState('');
 
-  // Interactive Resistance Impact Calculator
+  // Live Boss Hit Survival Simulator (2000 Max Life Exile)
+  const maxLife = 2000;
   const [incomingHit, setIncomingHit] = useState(2000);
   const [resistancePct, setResistancePct] = useState(25);
 
   const damageTaken = Math.round(incomingHit * (1 - resistancePct / 100));
+  const remainingLife = Math.max(0, maxLife - damageTaken);
+  const fillPct = Math.round((remainingLife / maxLife) * 100);
   const damageAtCap = Math.round(incomingHit * 0.25);
   const multiplierVsCap = (damageTaken / Math.max(1, damageAtCap)).toFixed(2);
 
@@ -30,18 +57,169 @@ export function MechanicsCodex() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+      {/* Visual Live Resistance Survival Simulator with Animated Life Globe */}
+      <section className="grimoire-card highlight">
+        <div className="card-header" style={{ marginBottom: 12 }}>
+          <div>
+            <h1 className="card-title">
+              <Calculator size={20} /> Live Resistance Survival Simulator
+            </h1>
+            <p className="card-subtitle">
+              Watch what happens to a 2,000 HP Exile when a Boss hits you at different Resistance levels.
+            </p>
+          </div>
+          <span
+            className={`badge ${
+              remainingLife === 0
+                ? 'badge-crimson'
+                : resistancePct >= 75
+                  ? 'badge-teal'
+                  : 'badge-amber'
+            }`}
+          >
+            {remainingLife === 0
+              ? 'ONE-SHOTTED!'
+              : resistancePct >= 75
+                ? 'SURVIVED EASILY (75% CAP)'
+                : `TAKING ${multiplierVsCap}x MORE DAMAGE`}
+          </span>
+        </div>
+
+        <div className="hud-row">
+          <div style={{ flex: 1, minWidth: 260, display: 'grid', gap: 14 }}>
+            <label className="field-label">
+              <span>
+                Incoming Boss Elemental Hit:{' '}
+                <strong style={{ fontFamily: 'var(--font-mono)', color: 'var(--gold-bright)' }}>
+                  {incomingHit} DMG
+                </strong>
+              </span>
+              <input
+                type="range"
+                min={600}
+                max={4000}
+                step={200}
+                value={incomingHit}
+                onChange={(e) => setIncomingHit(Number(e.target.value))}
+              />
+            </label>
+
+            <label className="field-label">
+              <span>
+                Your Elemental Resistance:{' '}
+                <strong
+                  style={{
+                    fontFamily: 'var(--font-mono)',
+                    color: resistancePct >= 75 ? 'var(--teal)' : 'var(--crimson)',
+                  }}
+                >
+                  {resistancePct}%
+                </strong>
+              </span>
+              <input
+                type="range"
+                min={-30}
+                max={90}
+                step={5}
+                value={resistancePct}
+                onChange={(e) => setResistancePct(Number(e.target.value))}
+              />
+            </label>
+
+            <div className="grid-3">
+              <div className="stat-tile">
+                <span className="stat-label">Damage Taken</span>
+                <span
+                  className="stat-value"
+                  style={{ color: remainingLife === 0 ? 'var(--crimson)' : 'var(--gold-bright)' }}
+                >
+                  -{damageTaken}
+                </span>
+              </div>
+              <div className="stat-tile">
+                <span className="stat-label">HP Remaining</span>
+                <span
+                  className="stat-value"
+                  style={{ color: remainingLife > 800 ? 'var(--teal)' : 'var(--crimson)' }}
+                >
+                  {remainingLife}
+                </span>
+              </div>
+              <div className="stat-tile">
+                <span className="stat-label">At 75% Cap</span>
+                <span className="stat-value" style={{ color: 'var(--teal)' }}>
+                  -{damageAtCap}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+            <LifeEsGlobe
+              life={remainingLife}
+              energyShield={0}
+              fillPercent={fillPct}
+              size={126}
+              label={`/ ${maxLife} HP`}
+            />
+            <span className="stat-label">Live Exile Health</span>
+          </div>
+        </div>
+      </section>
+
+      {/* Visual Currency Orb Crafting Ladder */}
       <section className="grimoire-card">
         <div className="card-header">
           <div>
-            <h1 className="card-title">
-              <BookOpen size={20} /> Wraeclast Mechanics Codex (Newbie → Pro)
-            </h1>
-            <p className="card-subtitle">
-              Path of Exile 2 is deep—not impossible. Toggle between plain-English beginner guides and
-              deep mathematical formulas for every core system.
-            </p>
+            <h2 className="card-title">Crafting Currency Orb Ladder</h2>
+            <p className="card-subtitle">What to spend while leveling vs. what to hoard for Endgame.</p>
           </div>
+        </div>
+        <div className="currency-ladder">
+          {CURRENCY_LADDER.map((item) => (
+            <div key={item.orb} className="currency-orb-card">
+              <CurrencyOrbIcon orb={item.orb} size={46} />
+              <strong style={{ fontSize: '0.84rem', color: 'var(--gold-bright)' }}>{item.name}</strong>
+              <span className="badge">{item.tier}</span>
+              <span style={{ fontSize: '0.73rem', color: 'var(--text-parchment)' }}>{item.rule}</span>
+            </div>
+          ))}
+        </div>
+      </section>
 
+      {/* Visual 1.0 Ailment Cheat Sheet */}
+      <section className="grimoire-card">
+        <div className="card-header">
+          <h2 className="card-title">
+            <Flame size={18} /> Patch 1.0 Ailment Visual Matrix
+          </h2>
+          <span className="badge badge-spirit">1.0 Overhaul</span>
+        </div>
+        <div className="act-gallery-grid">
+          {AILMENT_CARDS.map((ail) => (
+            <div
+              key={ail.name}
+              className="stat-tile"
+              style={{ borderTop: `3px solid ${ail.color}` }}
+            >
+              <div className="filter-row" style={{ justifyContent: 'space-between' }}>
+                <strong style={{ color: ail.color, fontSize: '0.9rem' }}>{ail.name}</strong>
+                <span className="badge">{ail.badge}</span>
+              </div>
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-parchment)' }}>{ail.rule}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Searchable Codex Cards with Newbie vs Pro Toggle */}
+      <section className="grimoire-card">
+        <div className="card-header">
+          <div>
+            <h2 className="card-title">
+              <BookOpen size={19} /> Deep-Dive Mechanics Cards
+            </h2>
+          </div>
           <div className="filter-row">
             {(
               [
@@ -62,7 +240,7 @@ export function MechanicsCodex() {
           </div>
         </div>
 
-        <div className="filter-row" style={{ justifyContent: 'space-between' }}>
+        <div className="filter-row" style={{ justifyContent: 'space-between', marginBottom: 14 }}>
           <div className="filter-row">
             {(
               [
@@ -85,7 +263,7 @@ export function MechanicsCodex() {
             ))}
           </div>
 
-          <div style={{ position: 'relative', minWidth: 220 }}>
+          <div style={{ position: 'relative', minWidth: 210 }}>
             <Search
               size={15}
               style={{
@@ -100,137 +278,75 @@ export function MechanicsCodex() {
               type="search"
               className="ark-input"
               style={{ paddingLeft: 32 }}
-              placeholder="Search Spirit, Poison, Atlas..."
+              placeholder="Search Spirit, Atlas..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
         </div>
-      </section>
 
-      {/* Interactive Resistance Impact Visualizer */}
-      <section className="grimoire-card highlight">
-        <div className="card-header" style={{ marginBottom: 10 }}>
-          <div>
-            <h2 className="card-title">
-              <Calculator size={19} /> Interactive Resistance Survival Simulator
-            </h2>
-            <p className="card-subtitle">
-              Slide your Elemental Resistance to see why capping 75% Resistance is the #1 rule in PoE 2.
-            </p>
-          </div>
-          <span className={`badge ${resistancePct >= 75 ? 'badge-teal' : resistancePct >= 50 ? 'badge-amber' : 'badge-crimson'}`}>
-            {resistancePct >= 75
-              ? 'Capped (Optimal)'
-              : `Taking ${multiplierVsCap}x more damage than 75% cap!`}
-          </span>
+        <div className="grid-2">
+          {filtered.map((topic, idx) => (
+            <article key={topic.id} className="stat-tile" style={{ gap: 10, padding: 15 }}>
+              <div className="filter-row">
+                <span className="badge badge-gold">{topic.category}</span>
+                <span className="badge badge-teal">{topic.difficulty}</span>
+              </div>
+              <h3 style={{ fontSize: '1.08rem', color: 'var(--gold-bright)' }}>{topic.title}</h3>
+              <p style={{ fontSize: '0.83rem', color: 'var(--text-parchment)' }}>{topic.shortSummary}</p>
+
+              <details className="grimoire-drawer" open={idx < 2}>
+                <summary>
+                  <span>Open Guide &amp; Checklist</span>
+                  <ChevronDown size={15} />
+                </summary>
+                <div style={{ display: 'grid', gap: 10, marginTop: 8 }}>
+                  {(depth === 'newbie' || depth === 'both') && (
+                    <ul style={{ margin: 0, paddingLeft: 18, fontSize: '0.82rem', display: 'grid', gap: 5 }}>
+                      {topic.newbieExplanation.map((line) => (
+                        <li key={line}>{line}</li>
+                      ))}
+                    </ul>
+                  )}
+
+                  {(depth === 'pro' || depth === 'both') && (
+                    <div
+                      style={{
+                        background: 'rgba(176,132,247,0.08)',
+                        border: '1px solid rgba(176,132,247,0.3)',
+                        borderRadius: 8,
+                        padding: 10,
+                      }}
+                    >
+                      <span className="stat-label" style={{ color: '#dec7ff' }}>
+                        Pro Math
+                      </span>
+                      <ul style={{ margin: '4px 0 0', paddingLeft: 18, fontSize: '0.81rem', display: 'grid', gap: 4 }}>
+                        {topic.proMechanics.map((line) => (
+                          <li key={line}>{line}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  <div style={{ fontSize: '0.8rem', color: 'var(--teal)' }}>
+                    <CheckCircle2 size={13} style={{ marginRight: 5, verticalAlign: '-2px' }} />
+                    {topic.actionChecklist[0]}
+                  </div>
+
+                  <div className="boss-box" style={{ padding: '8px 10px' }}>
+                    <div className="filter-row">
+                      <ShieldAlert size={14} color="#ff9c9c" />
+                      <strong>Avoid:</strong>
+                    </div>
+                    <span>{topic.commonMistake}</span>
+                  </div>
+                </div>
+              </details>
+            </article>
+          ))}
         </div>
-
-        <div className="grid-3">
-          <label className="field-label">
-            Boss Raw Elemental Hit: <strong style={{ fontFamily: 'var(--font-mono)' }}>{incomingHit}</strong>
-            <input
-              type="range"
-              min={400}
-              max={6000}
-              step={200}
-              value={incomingHit}
-              onChange={(e) => setIncomingHit(Number(e.target.value))}
-            />
-          </label>
-
-          <label className="field-label">
-            Your Resistance: <strong style={{ fontFamily: 'var(--font-mono)' }}>{resistancePct}%</strong>
-            <input
-              type="range"
-              min={-30}
-              max={90}
-              step={5}
-              value={resistancePct}
-              onChange={(e) => setResistancePct(Number(e.target.value))}
-            />
-          </label>
-
-          <div className="stat-tile">
-            <span className="stat-label">Actual Damage You Take</span>
-            <span
-              className="stat-value"
-              style={{ color: resistancePct >= 75 ? 'var(--teal)' : 'var(--crimson)' }}
-            >
-              {damageTaken} HP
-            </span>
-            <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-              At 75% Cap: {damageAtCap} HP
-            </span>
-          </div>
-        </div>
       </section>
-
-      {/* Codex Entries */}
-      <div style={{ display: 'grid', gap: 16 }}>
-        {filtered.map((topic) => (
-          <article key={topic.id} className="grimoire-card">
-            <div className="card-header">
-              <div>
-                <div className="filter-row" style={{ marginBottom: 6 }}>
-                  <span className="badge badge-gold">{topic.category}</span>
-                  <span className="badge badge-teal">{topic.difficulty}</span>
-                </div>
-                <h2 style={{ fontSize: '1.22rem', color: 'var(--gold-bright)' }}>{topic.title}</h2>
-                <p className="card-subtitle">{topic.shortSummary}</p>
-              </div>
-            </div>
-
-            <div className={depth === 'both' ? 'grid-2' : ''} style={{ display: 'grid', gap: 14, marginBottom: 14 }}>
-              {(depth === 'newbie' || depth === 'both') && (
-                <div className="stat-tile">
-                  <span className="stat-label">Newbie-Friendly Explanation</span>
-                  <ul style={{ margin: '6px 0 0', paddingLeft: 18, fontSize: '0.87rem', display: 'grid', gap: 7 }}>
-                    {topic.newbieExplanation.map((line) => (
-                      <li key={line}>{line}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {(depth === 'pro' || depth === 'both') && (
-                <div className="stat-tile" style={{ borderColor: 'rgba(169, 125, 245, 0.35)' }}>
-                  <span className="stat-label" style={{ color: '#cfb4ff' }}>
-                    Deep Math &amp; Veteran Mechanics
-                  </span>
-                  <ul style={{ margin: '6px 0 0', paddingLeft: 18, fontSize: '0.87rem', display: 'grid', gap: 7 }}>
-                    {topic.proMechanics.map((line) => (
-                      <li key={line}>{line}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-
-            <div className="grid-2">
-              <div className="stat-tile">
-                <span className="stat-label" style={{ color: 'var(--teal)' }}>
-                  <CheckCircle2 size={12} style={{ marginRight: 5 }} />
-                  Quick Action Checklist
-                </span>
-                <ul style={{ margin: '4px 0 0', paddingLeft: 18, fontSize: '0.84rem', display: 'grid', gap: 4 }}>
-                  {topic.actionChecklist.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="boss-box">
-                <div className="filter-row">
-                  <ShieldAlert size={15} color="#ff9c9c" />
-                  <strong>#1 Trap to Avoid</strong>
-                </div>
-                <p>{topic.commonMistake}</p>
-              </div>
-            </div>
-          </article>
-        ))}
-      </div>
     </div>
   );
 }

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky6" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#17060c"/>
+      <stop offset="50%" stop-color="#3a0a16"/>
+      <stop offset="100%" stop-color="#09050a"/>
+    </linearGradient>
+    <radialGradient id="rift6" cx="50%" cy="38%" r="42%">
+      <stop offset="0%" stop-color="#ff3b4e" stop-opacity="0.85"/>
+      <stop offset="35%" stop-color="#991b1b" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#09050a" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="450" fill="url(#sky6)"/>
+  <rect width="800" height="450" fill="url(#rift6)"/>
+  <!-- Eldritch Crimson Eclipse Rift -->
+  <ellipse cx="400" cy="170" rx="18" ry="110" fill="#ff5c6c" opacity="0.85"/>
+  <ellipse cx="400" cy="170" rx="7" ry="95" fill="#fff0f2" opacity="0.9"/>
+  <!-- Floating Obsidian Monoliths -->
+  <polygon points="150,240 190,110 222,250 185,295" fill="#0d0811" stroke="#e85454" stroke-opacity="0.45"/>
+  <polygon points="590,260 635,100 668,245 628,310" fill="#0d0811" stroke="#e85454" stroke-opacity="0.45"/>
+  <!-- Jagged Nightmare Horizon -->
+  <path d="M0 450 L0 330 L95 275 L165 345 L265 260 L355 340 L450 280 L535 345 L645 255 L735 325 L800 285 L800 450 Z" fill="#08050a"/>
+</svg>

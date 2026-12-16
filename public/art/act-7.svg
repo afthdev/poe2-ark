@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <radialGradient id="nebula7" cx="50%" cy="50%" r="58%">
+      <stop offset="0%" stop-color="#3c1f6e"/>
+      <stop offset="48%" stop-color="#160f29"/>
+      <stop offset="100%" stop-color="#06050b"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="450" fill="url(#nebula7)"/>
+  <!-- Golden Celestial Atlas Rings -->
+  <g stroke="#dfb863" fill="none" opacity="0.55">
+    <circle cx="400" cy="225" r="185" stroke-width="1.5" stroke-dasharray="6 8"/>
+    <circle cx="400" cy="225" r="135" stroke-width="2"/>
+    <circle cx="400" cy="225" r="82" stroke-width="1.5" stroke-dasharray="3 5"/>
+    <ellipse cx="400" cy="225" rx="260" ry="75" stroke-width="1.3" transform="rotate(-18 400 225)"/>
+    <ellipse cx="400" cy="225" rx="260" ry="75" stroke-width="1.3" transform="rotate(18 400 225)"/>
+  </g>
+  <!-- Constellation Nodes -->
+  <g stroke="#b084f7" stroke-opacity="0.45" stroke-width="1.4">
+    <line x1="215" y1="180" x2="318" y2="145"/>
+    <line x1="318" y1="145" x2="400" y2="225"/>
+    <line x1="400" y1="225" x2="525" y2="165"/>
+    <line x1="525" y1="165" x2="615" y2="250"/>
+    <line x1="400" y1="225" x2="310" y2="315"/>
+  </g>
+  <circle cx="400" cy="225" r="16" fill="#fae09b"/>
+  <circle cx="400" cy="225" r="28" fill="#dfb863" opacity="0.28"/>
+  <circle cx="215" cy="180" r="6" fill="#4ec4b8"/>
+  <circle cx="318" cy="145" r="7" fill="#fae09b"/>
+  <circle cx="525" cy="165" r="8" fill="#b084f7"/>
+  <circle cx="615" cy="250" r="6" fill="#e85454"/>
+  <circle cx="310" cy="315" r="6" fill="#4ec4b8"/>
+</svg>

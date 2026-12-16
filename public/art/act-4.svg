@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky4" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#140c18"/>
+      <stop offset="50%" stop-color="#36181c"/>
+      <stop offset="100%" stop-color="#0a0e18"/>
+    </linearGradient>
+    <radialGradient id="lava4" cx="62%" cy="40%" r="38%">
+      <stop offset="0%" stop-color="#ff6a2b" stop-opacity="0.75"/>
+      <stop offset="45%" stop-color="#b91c1c" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#140c18" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="450" fill="url(#sky4)"/>
+  <rect width="800" height="450" fill="url(#lava4)"/>
+  <!-- Volcanic Archipelago Silhouette -->
+  <path d="M310 310 L470 140 L515 155 L560 135 L730 310 Z" fill="#120b10"/>
+  <path d="M495 150 Q515 210 545 240 Q560 275 585 308" fill="none" stroke="#ff7a33" stroke-width="5" opacity="0.85"/>
+  <path d="M475 162 Q462 225 435 280" fill="none" stroke="#ff5722" stroke-width="3" opacity="0.7"/>
+  <!-- Stormy Sea -->
+  <rect x="0" y="305" width="800" height="145" fill="#091320"/>
+  <path d="M0 325 Q200 312 400 326 T800 322 L800 450 L0 450 Z" fill="#0c1828"/>
+  <!-- Karui Warship Silhouette -->
+  <path d="M135 322 L275 322 L255 344 L152 344 Z" fill="#07080d"/>
+  <line x1="205" y1="322" x2="205" y2="232" stroke="#1f1714" stroke-width="4"/>
+  <path d="M207 242 Q256 270 212 310 Z" fill="#2e1d19" stroke="#dfb863" stroke-opacity="0.45"/>
+</svg>

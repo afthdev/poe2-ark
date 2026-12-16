@@ -9,6 +9,7 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
+import { AttributeTriBar, ClassCrest, ElementalResMatrix, LifeEsGlobe } from './PoEVisuals';
 import { POE2_CLASSES, getAscendanciesForClass } from '../data/classes';
 import { BUILD_GUIDES } from '../data/builds';
 import type {
@@ -44,7 +45,6 @@ export function CharacterVault({
   onDeleteCharacter,
   onSyncGgg,
 }: CharacterVaultProps) {
-  // New character form state
   const [newName, setNewName] = useState('');
   const [newClass, setNewClass] = useState<PoeClassName>('Duelist');
   const [newAsc, setNewAsc] = useState<AscendancyName>('None');
@@ -52,7 +52,6 @@ export function CharacterVault({
   const [newAct, setNewAct] = useState(1);
   const [creating, setCreating] = useState(false);
 
-  // Edit active character stats form state
   const [editId, setEditId] = useState(activeCharacter.id);
   const [editLevel, setEditLevel] = useState(activeCharacter.level);
   const [editAct, setEditAct] = useState(activeCharacter.currentAct);
@@ -69,7 +68,6 @@ export function CharacterVault({
   const [syncing, setSyncing] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<CharacterProfile | null>(null);
 
-  // Sync local editor fields when user switches active character
   if (editId !== activeCharacter.id) {
     setEditId(activeCharacter.id);
     setEditLevel(activeCharacter.level);
@@ -155,20 +153,19 @@ export function CharacterVault({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      {/* Account Connections: Steam OpenID & GGG OAuth 2.1 */}
+      {/* Account Links */}
       <section className="grimoire-card highlight">
         <div className="card-header">
           <div>
             <h1 className="card-title">
-              <Link2 size={20} /> Account Connections &amp; Character Sync
+              <Link2 size={20} /> Steam &amp; Path of Exile Account Sync
             </h1>
             <p className="card-subtitle">
-              Signed in as <strong>{user.displayName}</strong> ({user.authProvider.toUpperCase()} session).
-              Connect Steam OpenID and Grinding Gear Games OAuth 2.1 through the secure local BFF.
+              Signed in as <strong>{user.displayName}</strong> ({user.authProvider.toUpperCase()}).
             </p>
           </div>
           <span className="badge badge-teal">
-            <Shield size={12} /> HttpOnly Cookie + CSRF Active
+            <Shield size={12} /> HttpOnly + CSRF Protected
           </span>
         </div>
 
@@ -176,59 +173,36 @@ export function CharacterVault({
           <div className="stat-tile" style={{ gap: 10 }}>
             <div className="filter-row" style={{ justifyContent: 'space-between' }}>
               <span className="stat-label">Steam OpenID 2.0</span>
-              <span
-                className={`badge ${user.linkedProviders.steam.connected ? 'badge-teal' : 'badge-amber'}`}
-              >
-                {user.linkedProviders.steam.connected ? 'Connected' : 'Ready to Link'}
+              <span className={`badge ${user.linkedProviders.steam.connected ? 'badge-teal' : 'badge-amber'}`}>
+                {user.linkedProviders.steam.connected ? 'Connected' : 'Ready'}
               </span>
             </div>
             {user.linkedProviders.steam.connected ? (
-              <div style={{ fontSize: '0.86rem' }}>
-                Linked Persona: <strong>{user.linkedProviders.steam.personaName}</strong> (ID:{' '}
-                <code>{user.linkedProviders.steam.steamIdMasked}</code>)
+              <div style={{ fontSize: '0.85rem' }}>
+                Linked: <strong>{user.linkedProviders.steam.personaName}</strong> ({user.linkedProviders.steam.steamIdMasked})
               </div>
             ) : (
-              <p style={{ fontSize: '0.83rem', color: 'var(--text-parchment)' }}>
-                Sign in with your Steam account via OpenID 2.0. Set optional <code>STEAM_API_KEY</code> in{' '}
-                <code>backend/.env</code> to also display your Steam avatar and persona name.
-              </p>
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-parchment)' }}>
+                Link your Steam account immediately via OpenID 2.0.
+              </span>
             )}
             <a className="btn btn-steam btn-sm" href="/api/auth/steam/start">
-              {user.linkedProviders.steam.connected ? 'Reconnect Steam Account' : 'Sign in / Link Steam OpenID'}
+              {user.linkedProviders.steam.connected ? 'Reconnect Steam' : 'Sign in / Link Steam OpenID'}
             </a>
           </div>
 
           <div className="stat-tile" style={{ gap: 10 }}>
             <div className="filter-row" style={{ justifyContent: 'space-between' }}>
-              <span className="stat-label">Grinding Gear Games (PoE 2 OAuth 2.1)</span>
-              <span
-                className={`badge ${
-                  user.linkedProviders.ggg.connected
-                    ? 'badge-teal'
-                    : providers.gggOAuthConfigured
-                      ? 'badge-gold'
-                      : 'badge-amber'
-                }`}
-              >
-                {user.linkedProviders.ggg.connected
-                  ? 'Synced'
-                  : providers.gggOAuthConfigured
-                    ? 'Configured'
-                    : 'Needs Env Keys'}
+              <span className="stat-label">Grinding Gear Games OAuth 2.1</span>
+              <span className={`badge ${user.linkedProviders.ggg.connected ? 'badge-teal' : providers.gggOAuthConfigured ? 'badge-gold' : 'badge-amber'}`}>
+                {user.linkedProviders.ggg.connected ? 'Synced' : providers.gggOAuthConfigured ? 'Ready' : 'Needs Env Keys'}
               </span>
             </div>
-            {user.linkedProviders.ggg.connected ? (
-              <div style={{ fontSize: '0.86rem' }}>
-                Linked PoE Account: <strong>{user.linkedProviders.ggg.accountName}</strong> (Realm:{' '}
-                <code>{user.linkedProviders.ggg.realm}</code>)
-              </div>
-            ) : (
-              <p style={{ fontSize: '0.83rem', color: 'var(--text-parchment)' }}>
-                Pulls your live PoE 2 characters, level, class, and league directly from{' '}
-                <code>api.pathofexile.com/character/poe2</code>. Add <code>GGG_CLIENT_ID</code> &amp;{' '}
-                <code>GGG_CLIENT_SECRET</code> in <code>backend/.env</code>.
-              </p>
-            )}
+            <span style={{ fontSize: '0.8rem', color: 'var(--text-parchment)' }}>
+              {user.linkedProviders.ggg.connected
+                ? `Account: ${user.linkedProviders.ggg.accountName}`
+                : 'Add GGG_CLIENT_ID & GGG_CLIENT_SECRET in Vercel backend env to pull live PoE 2 characters.'}
+            </span>
             <div className="filter-row">
               {providers.gggOAuthConfigured && (
                 <a className="btn btn-gold btn-sm" href="/api/auth/ggg/start">
@@ -241,25 +215,19 @@ export function CharacterVault({
                 disabled={!user.linkedProviders.ggg.connected || syncing}
                 onClick={handleSyncGgg}
               >
-                <RefreshCw size={14} /> {syncing ? 'Syncing...' : 'Sync Live PoE 2 Characters'}
+                <RefreshCw size={14} /> {syncing ? 'Syncing...' : 'Sync PoE 2 Characters'}
               </button>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Roster List */}
+      {/* Visual Character Select Cards */}
       <section className="grimoire-card">
         <div className="card-header">
-          <div>
-            <h2 className="card-title">
-              <Users size={19} /> Your Exile Roster ({characters.length})
-            </h2>
-            <p className="card-subtitle">
-              Switching your active character immediately updates Exile’s Compass, Act pacing warnings, Build
-              suggestions, and Patch alerts.
-            </p>
-          </div>
+          <h2 className="card-title">
+            <Users size={19} /> Exile Character Select ({characters.length})
+          </h2>
         </div>
 
         <div className="grid-3">
@@ -271,23 +239,31 @@ export function CharacterVault({
                 className="stat-tile"
                 style={{
                   borderColor: isActive ? 'var(--gold-bright)' : undefined,
-                  gap: 8,
+                  gap: 10,
                 }}
               >
-                <div className="filter-row" style={{ justifyContent: 'space-between' }}>
-                  <strong style={{ color: 'var(--gold-bright)', fontSize: '0.98rem' }}>
-                    {char.name}
-                  </strong>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <ClassCrest className={char.className} size={48} />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <strong style={{ color: 'var(--gold-bright)', fontSize: '0.98rem' }}>
+                      {char.name}
+                    </strong>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-parchment)' }}>
+                      Lv {char.level} {char.className}
+                      {char.ascendancy !== 'None' ? ` · ${char.ascendancy}` : ''}
+                    </div>
+                    <AttributeTriBar className={char.className} />
+                  </div>
+                </div>
+
+                <div className="filter-row">
+                  <span className="badge badge-gold">
+                    {char.currentAct === 7 ? 'Endgame Atlas' : `Act ${char.currentAct}`}
+                  </span>
+                  <span className="badge badge-teal">{char.completedQuests.length} Quests</span>
                   <span className="badge">{char.source.toUpperCase()}</span>
                 </div>
-                <div style={{ fontSize: '0.84rem', color: 'var(--text-parchment)' }}>
-                  Lv {char.level} {char.className}
-                  {char.ascendancy !== 'None' ? ` · ${char.ascendancy}` : ''}
-                </div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                  {char.currentAct === 7 ? 'Endgame Atlas' : `Act ${char.currentAct}`} ·{' '}
-                  {char.completedQuests.length} quests cleared
-                </div>
+
                 <div className="filter-row" style={{ marginTop: 'auto', justifyContent: 'space-between' }}>
                   <button
                     type="button"
@@ -297,7 +273,7 @@ export function CharacterVault({
                   >
                     {isActive ? (
                       <>
-                        <CheckCircle2 size={14} /> Active
+                        <CheckCircle2 size={14} /> Active Exile
                       </>
                     ) : (
                       'Select Exile'
@@ -320,21 +296,32 @@ export function CharacterVault({
         </div>
       </section>
 
-      {/* Edit Active Character Stats + Create New Exile */}
+      {/* Visual Stat Tuner + New Exile Forge */}
       <div className="grid-2">
         <form className="grimoire-card" onSubmit={handleSaveStats}>
           <div className="card-header">
-            <div>
-              <h2 className="card-title">Update {activeCharacter.name}’s Stats</h2>
-              <p className="card-subtitle">
-                Keep your Resistances, Life, Spirit, and Act updated so Exile’s Compass diagnoses gaps accurately.
-              </p>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <LifeEsGlobe life={editLife} energyShield={editEs} size={66} />
+              <div>
+                <h2 className="card-title">Tune {activeCharacter.name}</h2>
+                <p className="card-subtitle">Live preview updates your Compass &amp; Resistance Radar.</p>
+              </div>
             </div>
+          </div>
+
+          <div style={{ marginBottom: 14 }}>
+            <ElementalResMatrix
+              fire={editFire}
+              cold={editCold}
+              lightning={editLight}
+              chaos={editChaos}
+              target={editAct >= 5 ? 75 : editAct >= 3 ? 60 : editAct === 2 ? 45 : 25}
+            />
           </div>
 
           <div className="grid-3" style={{ marginBottom: 12 }}>
             <label className="field-label">
-              Level
+              Level ({editLevel})
               <input
                 type="number"
                 className="ark-input"
@@ -399,7 +386,7 @@ export function CharacterVault({
               />
             </label>
             <label className="field-label">
-              Total Spirit
+              Spirit
               <input
                 type="number"
                 className="ark-input"
@@ -411,62 +398,33 @@ export function CharacterVault({
             </label>
           </div>
 
-          <div className="grid-4" style={{ marginBottom: 12 }}>
+          <div className="grid-2" style={{ marginBottom: 12 }}>
             <label className="field-label">
-              Fire Res %
-              <input
-                type="number"
-                className="ark-input"
-                min={-60}
-                max={90}
-                value={editFire}
-                onChange={(e) => setEditFire(Number(e.target.value))}
-              />
+              Fire Res: {editFire}%
+              <input type="range" min={-60} max={90} value={editFire} onChange={(e) => setEditFire(Number(e.target.value))} />
             </label>
             <label className="field-label">
-              Cold Res %
-              <input
-                type="number"
-                className="ark-input"
-                min={-60}
-                max={90}
-                value={editCold}
-                onChange={(e) => setEditCold(Number(e.target.value))}
-              />
+              Cold Res: {editCold}%
+              <input type="range" min={-60} max={90} value={editCold} onChange={(e) => setEditCold(Number(e.target.value))} />
             </label>
             <label className="field-label">
-              Light Res %
-              <input
-                type="number"
-                className="ark-input"
-                min={-60}
-                max={90}
-                value={editLight}
-                onChange={(e) => setEditLight(Number(e.target.value))}
-              />
+              Lightning Res: {editLight}%
+              <input type="range" min={-60} max={90} value={editLight} onChange={(e) => setEditLight(Number(e.target.value))} />
             </label>
             <label className="field-label">
-              Chaos Res %
-              <input
-                type="number"
-                className="ark-input"
-                min={-60}
-                max={90}
-                value={editChaos}
-                onChange={(e) => setEditChaos(Number(e.target.value))}
-              />
+              Chaos Res: {editChaos}%
+              <input type="range" min={-60} max={90} value={editChaos} onChange={(e) => setEditChaos(Number(e.target.value))} />
             </label>
           </div>
 
           <label className="field-label" style={{ marginBottom: 14 }}>
-            Personal Character Notes
+            Journal Note
             <textarea
               className="ark-textarea"
               rows={2}
               maxLength={500}
               value={editNotes}
               onChange={(e) => setEditNotes(e.target.value)}
-              placeholder="Track gear upgrades you're hunting for..."
             />
           </label>
 
@@ -477,14 +435,14 @@ export function CharacterVault({
 
         <form className="grimoire-card" onSubmit={handleCreateSubmit}>
           <div className="card-header">
-            <div>
-              <h2 className="card-title">
-                <Plus size={19} /> Add New Path of Exile 2 Character
-              </h2>
-              <p className="card-subtitle">
-                Pick any of the 10 classes (including 1.0 Shadow &amp; Duelist) and start a fresh Zero-to-Hero
-                progression track.
-              </p>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <ClassCrest className={newClass} size={52} />
+              <div>
+                <h2 className="card-title">
+                  <Plus size={19} /> Forge New Exile
+                </h2>
+                <p className="card-subtitle">Start tracking any of the 10 PoE 2 classes.</p>
+              </div>
             </div>
           </div>
 
@@ -541,7 +499,7 @@ export function CharacterVault({
 
             <div className="grid-2">
               <label className="field-label">
-                Starting Level
+                Level
                 <input
                   type="number"
                   className="ark-input"
@@ -570,13 +528,13 @@ export function CharacterVault({
             </div>
 
             <button type="submit" className="btn btn-gold" disabled={creating || newName.trim().length < 2}>
-              <Plus size={15} /> {creating ? 'Creating Exile...' : 'Create & Track Character'}
+              <Plus size={15} /> {creating ? 'Forging Exile...' : 'Create & Track Character'}
             </button>
           </div>
         </form>
       </div>
 
-      {/* Accessible In-App Delete Confirmation Modal (never uses native window.confirm) */}
+      {/* Accessible In-App Delete Confirmation Modal */}
       {pendingDelete && (
         <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
           <div className="modal-card">
@@ -585,7 +543,7 @@ export function CharacterVault({
             </h3>
             <p style={{ fontSize: '0.88rem', color: 'var(--text-parchment)' }}>
               This removes <strong>{pendingDelete.name}</strong> (Lv {pendingDelete.level}{' '}
-              {pendingDelete.className}) and its saved quest checklist from your PoE2-ark roster.
+              {pendingDelete.className}) and its saved quest checklist from your roster.
             </p>
             <div className="filter-row" style={{ justifyContent: 'flex-end' }}>
               <button type="button" className="btn btn-sm" onClick={() => setPendingDelete(null)}>

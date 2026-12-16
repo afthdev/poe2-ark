@@ -1,13 +1,25 @@
 import {
-  AlertTriangle,
   ArrowRight,
+  Award,
   CheckCircle2,
+  ChevronDown,
   Compass,
   Flame,
   ShieldAlert,
+  Sparkles,
   Swords,
   Zap,
 } from 'lucide-react';
+import {
+  ACT_ARTWORK,
+  AttributeTriBar,
+  CircularProgressRing,
+  ClassCrest,
+  ElementalResMatrix,
+  GemSocketChain,
+  LifeEsGlobe,
+  SpiritOrbGauge,
+} from './PoEVisuals';
 import type { AppTab, CharacterProfile } from '../types/poe2';
 import { analyzeCharacter } from '../utils/recommendations';
 
@@ -20,152 +32,264 @@ interface CompassDashboardProps {
 export function CompassDashboard({ character, onNavigate, onQuickUpdate }: CompassDashboardProps) {
   const diag = analyzeCharacter(character);
   const { bonusProgress } = diag;
+  const actArt = ACT_ARTWORK[character.currentAct] || ACT_ARTWORK[1];
 
-  const resRows = [
-    { label: 'Fire Res', value: character.stats.fireRes, color: '#e05656' },
-    { label: 'Cold Res', value: character.stats.coldRes, color: '#58b4e8' },
-    { label: 'Lightning Res', value: character.stats.lightningRes, color: '#e6c24f' },
-    { label: 'Chaos Res', value: character.stats.chaosRes, color: '#a97df5' },
-  ];
+  const activeStage = diag.activeBuild
+    ? character.currentAct <= 2
+      ? diag.activeBuild.skillProgression[0]
+      : character.currentAct <= 4
+        ? diag.activeBuild.skillProgression[
+            Math.min(1, diag.activeBuild.skillProgression.length - 1)
+          ]
+        : diag.activeBuild.skillProgression[diag.activeBuild.skillProgression.length - 1]
+    : null;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      {/* Character Hero Banner */}
-      <section className="grimoire-card highlight">
-        <div className="card-header" style={{ marginBottom: 12 }}>
-          <div>
-            <div className="filter-row" style={{ marginBottom: 8 }}>
-              <span className="badge badge-gold">
-                Lv {character.level} {character.className}
-                {character.ascendancy !== 'None' ? ` · ${character.ascendancy}` : ' (Unascended)'}
-              </span>
-              <span className="badge badge-teal">{diag.currentActGuide.name}</span>
-              <span className="badge">{character.league}</span>
-              <span className="badge badge-spirit">Source: {character.source.toUpperCase()}</span>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+      {/* Cinematic Visual Character HUD */}
+      <section
+        className="visual-hero-banner"
+        style={{ backgroundImage: `url('${actArt}')` }}
+      >
+        <div className="visual-hero-overlay">
+          <div className="hud-row">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
+              <ClassCrest className={character.className} size={64} />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                <div className="filter-row">
+                  <span className="badge badge-gold">
+                    Lv {character.level} {character.className}
+                    {character.ascendancy !== 'None' ? ` · ${character.ascendancy}` : ''}
+                  </span>
+                  <span className="badge badge-teal">{diag.currentActGuide.name}</span>
+                  <span className="badge badge-spirit">{character.source.toUpperCase()}</span>
+                </div>
+                <h1 style={{ fontSize: '1.75rem', color: 'var(--gold-bright)' }}>
+                  Exile’s Compass — {character.name}
+                </h1>
+                <div style={{ maxWidth: 260 }}>
+                  <AttributeTriBar className={character.className} />
+                </div>
+              </div>
             </div>
-            <h1 style={{ fontSize: '1.65rem', color: 'var(--gold-bright)' }}>
-              Exile’s Compass — {character.name}
-            </h1>
-            <p className="card-subtitle">{diag.levelMessage}</p>
+
+            {/* Iconic PoE Life, Spirit & Mastery Visual Globes */}
+            <div className="hud-globes-group">
+              <LifeEsGlobe
+                life={character.stats.life}
+                energyShield={character.stats.energyShield}
+                size={98}
+              />
+              <SpiritOrbGauge
+                spirit={character.stats.spirit}
+                maxSpirit={100}
+                size={98}
+              />
+              <CircularProgressRing
+                percent={diag.overallProgressPct}
+                label={`${diag.overallProgressPct}%`}
+                sublabel="CAMPAIGN"
+                color="#4ec4b8"
+                size={94}
+              />
+            </div>
           </div>
 
-          <div className="filter-row">
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() =>
-                onQuickUpdate({ level: Math.min(100, character.level + 1) })
-              }
-            >
-              +1 Level
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => onNavigate('vault')}
-            >
-              Edit Character Stats
-            </button>
+          <div className="hud-row" style={{ paddingTop: 6, borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+            <span style={{ fontSize: '0.84rem', color: 'var(--text-parchment)' }}>
+              {diag.levelMessage}
+            </span>
+            <div className="filter-row">
+              <button
+                type="button"
+                className="btn btn-sm btn-gold"
+                onClick={() => onQuickUpdate({ level: Math.min(100, character.level + 1) })}
+              >
+                +1 Level
+              </button>
+              <button type="button" className="btn btn-sm" onClick={() => onNavigate('vault')}>
+                Tune Stats
+              </button>
+            </div>
           </div>
         </div>
+      </section>
 
-        <div className="grid-4">
-          <div className="stat-tile">
-            <span className="stat-label">Campaign Mastery</span>
-            <span className="stat-value">{diag.overallProgressPct}%</span>
-            <div className="progress-track">
-              <div className="progress-fill" style={{ width: `${diag.overallProgressPct}%` }} />
-            </div>
+      {/* Permanent Bonus Visual Trophy Shelf */}
+      <section className="trophy-shelf" aria-label="Permanent Campaign Bonuses">
+        <div className={`trophy-medallion ${bonusProgress.passivePoints.earned > 0 ? 'lit' : ''}`}>
+          <div className="trophy-icon-orb" style={{ color: '#4ec4b8', background: 'var(--teal-dim)' }}>
+            <Sparkles size={20} />
           </div>
-
-          <div className="stat-tile">
-            <span className="stat-label">Permanent Passives</span>
-            <span className="stat-value">
-              {bonusProgress.passivePoints.earned} / {bonusProgress.passivePoints.total}
-            </span>
+          <div style={{ flex: 1 }}>
+            <span className="stat-label">Passive Points</span>
+            <div className="stat-value">
+              {bonusProgress.passivePoints.earned}
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                /{bonusProgress.passivePoints.total}
+              </span>
+            </div>
             <div className="progress-track">
               <div
                 className="progress-fill teal"
-                style={{
-                  width: `${(bonusProgress.passivePoints.earned / bonusProgress.passivePoints.total) * 100}%`,
-                }}
+                style={{ width: `${(bonusProgress.passivePoints.earned / 24) * 100}%` }}
               />
             </div>
           </div>
+        </div>
 
-          <div className="stat-tile">
+        <div className={`trophy-medallion ${bonusProgress.spirit.earned > 0 ? 'lit' : ''}`}>
+          <div className="trophy-icon-orb" style={{ color: '#b084f7', background: 'var(--spirit-dim)' }}>
+            <Zap size={20} />
+          </div>
+          <div style={{ flex: 1 }}>
             <span className="stat-label">Permanent Spirit</span>
-            <span className="stat-value">
-              {bonusProgress.spirit.earned} / {bonusProgress.spirit.total}
-            </span>
+            <div className="stat-value">
+              {bonusProgress.spirit.earned}
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>/100</span>
+            </div>
             <div className="progress-track">
               <div
                 className="progress-fill spirit"
-                style={{
-                  width: `${(bonusProgress.spirit.earned / bonusProgress.spirit.total) * 100}%`,
-                }}
+                style={{ width: `${bonusProgress.spirit.earned}%` }}
               />
             </div>
           </div>
+        </div>
 
-          <div className="stat-tile">
-            <span className="stat-label">Ascendancy Points</span>
-            <span className="stat-value">
-              {bonusProgress.ascendancyPoints.earned} / {bonusProgress.ascendancyPoints.total}
-            </span>
+        <div className={`trophy-medallion ${bonusProgress.ascendancyPoints.earned > 0 ? 'lit' : ''}`}>
+          <div className="trophy-icon-orb" style={{ color: '#dfb863', background: 'var(--gold-dim)' }}>
+            <Award size={20} />
+          </div>
+          <div style={{ flex: 1 }}>
+            <span className="stat-label">Ascendancy</span>
+            <div className="stat-value">
+              {bonusProgress.ascendancyPoints.earned}
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>/8</span>
+            </div>
             <div className="progress-track">
               <div
                 className="progress-fill"
-                style={{
-                  width: `${(bonusProgress.ascendancyPoints.earned / bonusProgress.ascendancyPoints.total) * 100}%`,
-                }}
+                style={{ width: `${(bonusProgress.ascendancyPoints.earned / 8) * 100}%` }}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className={`trophy-medallion ${bonusProgress.elementalRes.earned > 0 ? 'lit' : ''}`}>
+          <div className="trophy-icon-orb" style={{ color: '#e85454', background: 'var(--crimson-dim)' }}>
+            <Flame size={20} />
+          </div>
+          <div style={{ flex: 1 }}>
+            <span className="stat-label">Shrine Ele Res</span>
+            <div className="stat-value">
+              +{bonusProgress.elementalRes.earned}%
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>/30%</span>
+            </div>
+            <div className="progress-track">
+              <div
+                className="progress-fill"
+                style={{ width: `${(bonusProgress.elementalRes.earned / 30) * 100}%` }}
               />
             </div>
           </div>
         </div>
       </section>
 
-      {/* Main Personalized Guidance: What You Need & How to Achieve It */}
+      {/* Elemental Resistance Shield Matrix + Active Gem Socket Visualizer */}
+      <div className="grid-2">
+        <section className={`grimoire-card ${diag.resStatus === 'critical' ? 'danger' : ''}`}>
+          <div className="card-header">
+            <div>
+              <h2 className="card-title">
+                {diag.resStatus === 'capped' ? (
+                  <CheckCircle2 size={19} color="#4ec4b8" />
+                ) : (
+                  <ShieldAlert size={19} color="#e85454" />
+                )}
+                Elemental Resistance Matrix
+              </h2>
+              <p className="card-subtitle">
+                Act {character.currentAct} Target: <strong>{diag.currentActGuide.recommendedRes}%</strong>
+              </p>
+            </div>
+            <button type="button" className="btn btn-sm" onClick={() => onNavigate('codex')}>
+              Damage Sim
+            </button>
+          </div>
+
+          <ElementalResMatrix
+            fire={character.stats.fireRes}
+            cold={character.stats.coldRes}
+            lightning={character.stats.lightningRes}
+            chaos={character.stats.chaosRes}
+            target={diag.currentActGuide.recommendedRes}
+          />
+        </section>
+
+        <section className="grimoire-card">
+          <div className="card-header">
+            <div>
+              <h2 className="card-title">
+                <Swords size={19} /> Active Skill Socket Chain
+              </h2>
+              <p className="card-subtitle">
+                {diag.activeBuild
+                  ? `${diag.activeBuild.title} · ${activeStage?.stageLabel}`
+                  : 'Select a target build in Build Forge'}
+              </p>
+            </div>
+            <button type="button" className="btn btn-sm" onClick={() => onNavigate('builds')}>
+              Build Forge
+            </button>
+          </div>
+
+          {activeStage && (
+            <GemSocketChain
+              primarySkill={activeStage.primarySkill}
+              supports={activeStage.supports}
+              spiritAuras={activeStage.spiritAuras}
+            />
+          )}
+        </section>
+      </div>
+
+      {/* Compact Scannable Priority Directives */}
       <section className="grimoire-card">
         <div className="card-header">
           <div>
             <h2 className="card-title">
-              <Compass size={19} /> Your Personalized Zero-to-Hero Roadmap
+              <Compass size={19} /> Next Best Moves for {character.name}
             </h2>
             <p className="card-subtitle">
-              Computed dynamically from {character.name}’s Level ({character.level}), Act ({character.currentAct}),
-              completed missions, and elemental resistances.
+              Expand any priority to see exact routes and crafting shortcuts.
             </p>
           </div>
-          <span className="badge badge-gold">Top {diag.directives.length} Priorities</span>
+          <span className="badge badge-gold">{diag.directives.length} Active Directives</span>
         </div>
 
-        <div style={{ display: 'grid', gap: 14 }}>
-          {diag.directives.map((dir) => (
+        <div className="grid-2">
+          {diag.directives.map((dir, index) => (
             <article key={dir.id} className={`directive-card ${dir.priority}`}>
-              <div className="card-header" style={{ marginBottom: 4 }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                  <div className="filter-row">
-                    <span
-                      className={`badge ${
-                        dir.priority === 'critical'
-                          ? 'badge-crimson'
-                          : dir.priority === 'high'
-                            ? 'badge-amber'
-                            : 'badge-teal'
-                      }`}
-                    >
-                      {dir.priority === 'critical'
-                        ? 'Urgent Fix'
+              <div className="card-header" style={{ marginBottom: 2 }}>
+                <div className="filter-row">
+                  <span
+                    className={`badge ${
+                      dir.priority === 'critical'
+                        ? 'badge-crimson'
                         : dir.priority === 'high'
-                          ? 'High Impact'
-                          : 'Next Objective'}
-                    </span>
-                    <span className="badge">{dir.category}</span>
-                  </div>
-                  <h3 style={{ fontSize: '1.05rem' }}>{dir.title}</h3>
+                          ? 'badge-amber'
+                          : 'badge-teal'
+                    }`}
+                  >
+                    {dir.priority === 'critical'
+                      ? 'URGENT'
+                      : dir.priority === 'high'
+                        ? 'HIGH IMPACT'
+                        : 'NEXT STEP'}
+                  </span>
+                  <span className="badge">{dir.category}</span>
                 </div>
-
                 <button
                   type="button"
                   className="btn btn-sm btn-gold"
@@ -176,252 +300,87 @@ export function CompassDashboard({ character, onNavigate, onQuickUpdate }: Compa
                     })
                   }
                 >
-                  Open Guide <ArrowRight size={14} />
+                  Go <ArrowRight size={13} />
                 </button>
               </div>
 
-              <p style={{ fontSize: '0.88rem', color: 'var(--text-parchment)' }}>
-                {dir.whyItMatters}
-              </p>
+              <h3 style={{ fontSize: '1.02rem', color: 'var(--gold-bright)' }}>{dir.title}</h3>
 
-              <div>
-                <span className="stat-label">Possible Ways to Achieve This</span>
+              <details className="grimoire-drawer" open={index === 0}>
+                <summary>
+                  <span>How to achieve this ({dir.possibleWays.length} paths)</span>
+                  <ChevronDown size={15} />
+                </summary>
                 <ul className="directive-ways">
                   {dir.possibleWays.map((way) => (
                     <li key={way}>{way}</li>
                   ))}
                 </ul>
-              </div>
+              </details>
             </article>
           ))}
         </div>
       </section>
 
-      {/* Resistance Audit + Active Build Snapshot */}
+      {/* Unclaimed Bonuses & Patch Impact Strip */}
       <div className="grid-2">
-        <section className={`grimoire-card ${diag.resStatus === 'critical' ? 'danger' : ''}`}>
+        <section className="grimoire-card">
           <div className="card-header">
-            <div>
-              <h2 className="card-title">
-                {diag.resStatus === 'capped' ? (
-                  <CheckCircle2 size={19} color="#4ec4b8" />
-                ) : (
-                  <ShieldAlert size={19} color="#e05656" />
-                )}
-                Resistance &amp; Defense Readiness
-              </h2>
-              <p className="card-subtitle">
-                Target for {diag.currentActGuide.name}:{' '}
-                <strong>{diag.currentActGuide.recommendedRes}% Elemental Res</strong>
-              </p>
-            </div>
-            <span
-              className={`badge ${
-                diag.resStatus === 'capped'
-                  ? 'badge-teal'
-                  : diag.resStatus === 'caution'
-                    ? 'badge-amber'
-                    : 'badge-crimson'
-              }`}
-            >
-              {diag.resStatus === 'capped'
-                ? 'Ready for Act'
-                : diag.resStatus === 'caution'
-                  ? 'Needs Top-Up'
-                  : 'Dangerously Low'}
-            </span>
+            <h2 className="card-title">
+              <Zap size={18} /> Missing Permanent Upgrades
+            </h2>
+            <span className="badge badge-amber">{bonusProgress.missingBonusQuests.length} Left</span>
           </div>
-
-          <div style={{ display: 'grid', gap: 11 }}>
-            {resRows.map((row) => {
-              const target = row.label === 'Chaos Res' ? 20 : diag.currentActGuide.recommendedRes;
-              const pct = Math.max(0, Math.min(100, ((row.value + 20) / 95) * 100));
-              const low = row.label !== 'Chaos Res' && row.value < target;
-              return (
-                <div key={row.label} style={{ display: 'grid', gap: 4 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem' }}>
-                    <span>{row.label}</span>
-                    <span style={{ fontFamily: 'var(--font-mono)', color: low ? '#ff9c9c' : 'var(--text-ivory)' }}>
-                      {row.value}% {low ? `(aim for ${target}%)` : '✓'}
-                    </span>
-                  </div>
-                  <div className="progress-track">
-                    <div
-                      className="progress-fill"
-                      style={{ width: `${pct}%`, background: row.color }}
-                    />
+          <div style={{ display: 'grid', gap: 8 }}>
+            {bonusProgress.missingBonusQuests.slice(0, 4).map((q) => (
+              <div
+                key={q.id}
+                className="stat-tile"
+                style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
+              >
+                <div>
+                  <span className="badge badge-gold" style={{ marginRight: 6 }}>
+                    Act {q.act}
+                  </span>
+                  <strong style={{ fontSize: '0.86rem' }}>{q.permanentReward?.label}</strong>
+                  <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: 2 }}>
+                    {q.zoneRoute}
                   </div>
                 </div>
-              );
-            })}
-          </div>
-
-          <div className="filter-row" style={{ marginTop: 14, justifyContent: 'space-between' }}>
-            <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-              Life: <strong style={{ color: 'var(--text-ivory)' }}>{character.stats.life}</strong> · ES:{' '}
-              <strong style={{ color: 'var(--text-ivory)' }}>{character.stats.energyShield}</strong> · Spirit:{' '}
-              <strong style={{ color: 'var(--spirit)' }}>{character.stats.spirit}</strong>
-            </span>
-            <button type="button" className="btn btn-sm" onClick={() => onNavigate('codex')}>
-              Resistance Calculator
-            </button>
-          </div>
-        </section>
-
-        <section className="grimoire-card">
-          <div className="card-header">
-            <div>
-              <h2 className="card-title">
-                <Swords size={19} /> Active Build Blueprint
-              </h2>
-              <p className="card-subtitle">
-                Matched to your {character.className}
-                {character.ascendancy !== 'None' ? ` (${character.ascendancy})` : ''}
-              </p>
-            </div>
-            <button type="button" className="btn btn-sm" onClick={() => onNavigate('builds')}>
-              All Builds
-            </button>
-          </div>
-
-          {diag.activeBuild ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div className="filter-row">
-                <span className="badge badge-gold">{diag.activeBuild.ascendancy}</span>
-                <span className="badge badge-teal">{diag.activeBuild.difficulty}</span>
-                <span className="badge">{diag.activeBuild.budget}</span>
-              </div>
-              <h3 style={{ fontSize: '1.1rem' }}>{diag.activeBuild.title}</h3>
-              <p style={{ fontSize: '0.86rem', color: 'var(--text-parchment)' }}>
-                {diag.activeBuild.summary}
-              </p>
-
-              {(() => {
-                const stage =
-                  character.currentAct <= 2
-                    ? diag.activeBuild.skillProgression[0]
-                    : character.currentAct <= 4
-                      ? diag.activeBuild.skillProgression[
-                          Math.min(1, diag.activeBuild.skillProgression.length - 1)
-                        ]
-                      : diag.activeBuild.skillProgression[
-                          diag.activeBuild.skillProgression.length - 1
-                        ];
-                return (
-                  <div className="stat-tile">
-                    <span className="stat-label">Your Current Stage ({stage.stageLabel})</span>
-                    <div style={{ fontSize: '0.85rem' }}>
-                      <strong>Main Skill:</strong> {stage.primarySkill}
-                    </div>
-                    <div style={{ fontSize: '0.82rem', color: 'var(--gold-bright)' }}>
-                      Supports: {stage.supports.join(' · ')}
-                    </div>
-                    <div style={{ fontSize: '0.81rem', color: 'var(--spirit)' }}>
-                      Spirit Auras: {stage.spiritAuras.join(', ')}
-                    </div>
-                  </div>
-                );
-              })()}
-            </div>
-          ) : (
-            <p className="card-subtitle">Choose a target build in Build Forge to lock in skill guides.</p>
-          )}
-        </section>
-      </div>
-
-      {/* Missing Permanent Bonuses + Patch Notes Affecting Your Class */}
-      <div className="grid-2">
-        <section className="grimoire-card">
-          <div className="card-header">
-            <div>
-              <h2 className="card-title">
-                <Zap size={19} /> Unclaimed Permanent Bonuses
-              </h2>
-              <p className="card-subtitle">
-                Every permanent Passive Point, Spirit Skull, Resistance &amp; Life/Mana bonus remaining.
-              </p>
-            </div>
-            <span className="badge badge-amber">
-              {bonusProgress.missingBonusQuests.length} Remaining
-            </span>
-          </div>
-
-          {bonusProgress.missingBonusQuests.length === 0 ? (
-            <div className="stat-tile">
-              <strong style={{ color: 'var(--teal)' }}>All Campaign Permanent Bonuses Claimed!</strong>
-              <p style={{ fontSize: '0.84rem', color: 'var(--text-parchment)' }}>
-                Your Exile has claimed all 24 Passive Points, 100 Spirit, Resistances, and Ascendancy milestones.
-              </p>
-            </div>
-          ) : (
-            <div style={{ display: 'grid', gap: 8, maxHeight: 280, overflowY: 'auto' }}>
-              {bonusProgress.missingBonusQuests.slice(0, 6).map((q) => (
-                <div
-                  key={q.id}
-                  className="stat-tile"
-                  style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => onNavigate('campaign', { act: q.act, questId: q.id })}
                 >
-                  <div>
-                    <div style={{ fontSize: '0.86rem', fontWeight: 600 }}>
-                      Act {q.act}: {q.permanentReward?.label}
-                    </div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                      {q.title} · {q.zoneRoute}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => onNavigate('campaign', { act: q.act, questId: q.id })}
-                  >
-                    Go
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
+                  Map
+                </button>
+              </div>
+            ))}
+          </div>
         </section>
 
         <section className="grimoire-card">
           <div className="card-header">
-            <div>
-              <h2 className="card-title">
-                <Flame size={19} /> Latest Patch Impact on {character.className}
-              </h2>
-              <p className="card-subtitle">
-                Key Patch 1.0–1.0.0c changes relevant to your active character.
-              </p>
-            </div>
+            <h2 className="card-title">
+              <Flame size={18} /> Patch 1.0 Alerts · {character.className}
+            </h2>
             <button type="button" className="btn btn-sm" onClick={() => onNavigate('patches')}>
               All Patches
             </button>
           </div>
-
-          <div style={{ display: 'grid', gap: 10 }}>
-            {diag.relevantPatchChanges.slice(0, 4).map((chg, idx) => (
+          <div style={{ display: 'grid', gap: 8 }}>
+            {diag.relevantPatchChanges.slice(0, 3).map((chg, idx) => (
               <div key={`${chg.version}-${idx}`} className="stat-tile">
                 <div className="filter-row">
                   <span className="badge badge-gold">v{chg.version}</span>
                   <span className="badge badge-teal">{chg.impactLevel}</span>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{chg.category}</span>
                 </div>
-                <strong style={{ fontSize: '0.88rem' }}>{chg.headline}</strong>
-                <p style={{ fontSize: '0.81rem', color: 'var(--text-parchment)' }}>{chg.detail}</p>
+                <strong style={{ fontSize: '0.86rem' }}>{chg.headline}</strong>
               </div>
             ))}
           </div>
         </section>
       </div>
-
-      {character.notes && (
-        <section className="grimoire-card">
-          <div className="filter-row" style={{ marginBottom: 6 }}>
-            <AlertTriangle size={16} color="#dfb863" />
-            <strong style={{ fontSize: '0.9rem' }}>Your Character Journal Note</strong>
-          </div>
-          <p style={{ fontSize: '0.88rem', color: 'var(--text-parchment)' }}>{character.notes}</p>
-        </section>
-      )}
     </div>
   );
 }

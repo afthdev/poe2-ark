@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0b1320"/>
+      <stop offset="55%" stop-color="#18283b"/>
+      <stop offset="100%" stop-color="#0c1018"/>
+    </linearGradient>
+    <radialGradient id="moon1" cx="72%" cy="24%" r="28%">
+      <stop offset="0%" stop-color="#d8ecff" stop-opacity="0.92"/>
+      <stop offset="28%" stop-color="#7cb3d9" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#18283b" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="torch1" cx="28%" cy="74%" r="20%">
+      <stop offset="0%" stop-color="#ff9b3d" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#ff9b3d" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="450" fill="url(#sky1)"/>
+  <rect width="800" height="450" fill="url(#moon1)"/>
+  <circle cx="576" cy="108" r="34" fill="#e6f2ff" opacity="0.9"/>
+  <path d="M0 320 L140 245 L280 285 L430 190 L570 255 L710 210 L800 260 L800 450 L0 450 Z" fill="#101824"/>
+  <!-- Ogham Manor Gothic Silhouette -->
+  <path d="M510 230 L510 155 L526 125 L542 155 L542 180 L572 180 L572 140 L590 105 L608 140 L608 180 L638 180 L638 158 L652 135 L666 158 L666 235 Z" fill="#080c14"/>
+  <rect x="584" y="160" width="10" height="16" fill="#f5b95d" opacity="0.85"/>
+  <rect x="522" y="176" width="7" height="12" fill="#f5b95d" opacity="0.65"/>
+  <!-- Misty Pine Forest Layer -->
+  <path d="M0 450 L0 330 L35 280 L65 340 L105 265 L145 345 L185 275 L230 350 L285 295 L340 365 L405 305 L465 365 L540 290 L600 355 L675 285 L745 350 L800 300 L800 450 Z" fill="#07090f"/>
+  <rect width="800" height="450" fill="url(#torch1)"/>
+  <ellipse cx="400" cy="405" rx="460" ry="65" fill="#7fa8c9" opacity="0.1"/>
+</svg>

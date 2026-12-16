@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   Check,
+  ChevronDown,
   MapPin,
   Search,
   Shield,
@@ -8,6 +9,7 @@ import {
   Sparkles,
   Zap,
 } from 'lucide-react';
+import { ACT_ARTWORK, CircularProgressRing } from './PoEVisuals';
 import { CAMPAIGN_ACTS } from '../data/campaign';
 import type { CampaignQuest, CharacterProfile } from '../types/poe2';
 
@@ -55,6 +57,9 @@ export function CampaignWalkthrough({
     return true;
   });
 
+  const firstUncompletedId =
+    actGuide.quests.find((q) => !completedSet.has(q.id))?.id ?? actGuide.quests[0]?.id ?? null;
+
   async function handleCheck(quest: CampaignQuest) {
     setBusyId(quest.id);
     try {
@@ -66,16 +71,15 @@ export function CampaignWalkthrough({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      {/* Act Selector Strip */}
+      {/* Visual 7-Act Artwork Gallery Selector */}
       <section className="grimoire-card">
         <div className="card-header">
           <div>
             <h1 className="card-title">
-              <MapPin size={20} /> Complete 6-Act Campaign &amp; Side-Quest Walkthrough
+              <MapPin size={20} /> Wraeclast Campaign World Atlas
             </h1>
             <p className="card-subtitle">
-              Step-by-step instructions for every main mission, side boss, Ascendancy trial, and permanent reward—tailored to{' '}
-              <strong>{character.name}</strong> (Lv {character.level} {character.className}).
+              Select any Act to inspect its visual mission trail, side bosses, and permanent rewards.
             </p>
           </div>
           <label className="filter-row" style={{ fontSize: '0.82rem', cursor: 'pointer' }}>
@@ -84,69 +88,90 @@ export function CampaignWalkthrough({
               checked={showProTips}
               onChange={(e) => setShowProTips(e.target.checked)}
             />
-            Show Pro Speedrun Tips
+            Pro Speedrun Tips
           </label>
         </div>
 
-        <div className="filter-row">
+        <div className="act-gallery-grid">
           {CAMPAIGN_ACTS.map((act) => {
             const doneCount = act.quests.filter((q) => completedSet.has(q.id)).length;
+            const pct = Math.round((doneCount / Math.max(1, act.quests.length)) * 100);
             const isCurrent = character.currentAct === act.actNumber;
             const isSelected = selectedAct === act.actNumber;
             return (
               <button
                 key={act.actNumber}
                 type="button"
-                className={`pill-btn ${isSelected ? 'active' : ''}`}
+                className={`act-visual-tile ${isSelected ? 'selected' : ''}`}
+                style={{ backgroundImage: `url('${ACT_ARTWORK[act.actNumber]}')` }}
                 onClick={() => onSelectAct(act.actNumber)}
               >
-                {act.actNumber === 7 ? 'Endgame Atlas' : `Act ${act.actNumber}`}{' '}
-                <span style={{ opacity: 0.78, fontFamily: 'var(--font-mono)', fontSize: '0.75rem' }}>
-                  ({doneCount}/{act.quests.length})
-                </span>
-                {isCurrent ? ' ★' : ''}
+                <div className="act-visual-tile-overlay">
+                  <div className="filter-row" style={{ justifyContent: 'space-between' }}>
+                    <span className={`badge ${isSelected ? 'badge-gold' : ''}`}>
+                      {act.actNumber === 7 ? 'ATLAS' : `ACT ${act.actNumber}`}
+                    </span>
+                    {isCurrent && <span className="badge badge-teal">HERE ★</span>}
+                  </div>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: '0.86rem', color: '#fff' }}>
+                      {act.hubTown}
+                    </div>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--gold-bright)', fontFamily: 'var(--font-mono)' }}>
+                      Lv {act.levelRange[0]}–{act.levelRange[1]} · {doneCount}/{act.quests.length}
+                    </div>
+                    <div className="progress-track" style={{ marginTop: 5, height: 5 }}>
+                      <div className="progress-fill teal" style={{ width: `${pct}%` }} />
+                    </div>
+                  </div>
+                </div>
               </button>
             );
           })}
         </div>
       </section>
 
-      {/* Selected Act Overview Banner */}
-      <section className="grimoire-card highlight">
-        <div className="card-header">
-          <div>
-            <div className="filter-row" style={{ marginBottom: 6 }}>
-              <span className="badge badge-gold">Hub: {actGuide.hubTown}</span>
-              <span className="badge badge-teal">
-                Lv {actGuide.levelRange[0]}–{actGuide.levelRange[1]}
-              </span>
-              <span className="badge badge-amber">
-                Recommended Res: {actGuide.recommendedRes}% Elemental
-              </span>
-              <span className="badge badge-spirit">{actGuide.keyUnlock}</span>
+      {/* Selected Act Panorama Header */}
+      <section
+        className="visual-hero-banner"
+        style={{ backgroundImage: `url('${ACT_ARTWORK[actGuide.actNumber]}')` }}
+      >
+        <div className="visual-hero-overlay">
+          <div className="hud-row">
+            <div style={{ flex: 1, minWidth: 260 }}>
+              <div className="filter-row" style={{ marginBottom: 8 }}>
+                <span className="badge badge-gold">Hub: {actGuide.hubTown}</span>
+                <span className="badge badge-teal">
+                  Lv {actGuide.levelRange[0]}–{actGuide.levelRange[1]}
+                </span>
+                <span className="badge badge-amber">Target Res: {actGuide.recommendedRes}%</span>
+                <span className="badge badge-spirit">{actGuide.keyUnlock}</span>
+              </div>
+              <h2 style={{ fontSize: '1.5rem', color: 'var(--gold-bright)' }}>{actGuide.name}</h2>
+              <p className="card-subtitle" style={{ maxWidth: 680 }}>
+                {actGuide.subtitle}
+              </p>
             </div>
-            <h2 style={{ fontSize: '1.35rem', color: 'var(--gold-bright)' }}>{actGuide.name}</h2>
-            <p className="card-subtitle">{actGuide.actOverview}</p>
-          </div>
 
-          {character.currentAct !== actGuide.actNumber && (
-            <button
-              type="button"
-              className="btn btn-sm btn-gold"
-              onClick={() => onSetCurrentAct(actGuide.actNumber)}
-            >
-              Set as {character.name}’s Current Act
-            </button>
-          )}
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div className="progress-track" style={{ flex: 1 }}>
-            <div className="progress-fill teal" style={{ width: `${actPct}%` }} />
+            <div className="hud-globes-group">
+              <CircularProgressRing
+                percent={actPct}
+                label={`${actCompletedCount}/${actGuide.quests.length}`}
+                sublabel="CLEARED"
+                color="#4ec4b8"
+                size={88}
+              />
+              {character.currentAct !== actGuide.actNumber && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-gold"
+                  onClick={() => onSetCurrentAct(actGuide.actNumber)}
+                >
+                  Move {character.name} Here
+                </button>
+              )}
+            </div>
           </div>
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.82rem', color: 'var(--teal)' }}>
-            {actCompletedCount}/{actGuide.quests.length} Cleared ({actPct}%)
-          </span>
         </div>
       </section>
 
@@ -155,11 +180,11 @@ export function CampaignWalkthrough({
         <div className="filter-row">
           {(
             [
-              ['all', 'All Missions'],
-              ['main', 'Main Story & Bosses'],
-              ['side', 'Side Quests & Trials'],
-              ['bonuses', 'Permanent Bonuses Only'],
-              ['remaining', 'Uncompleted Only'],
+              ['all', 'All Nodes'],
+              ['main', 'Main & Bosses'],
+              ['side', 'Side & Trials'],
+              ['bonuses', 'Permanent Rewards'],
+              ['remaining', 'Uncompleted'],
             ] as Array<[QuestFilter, string]>
           ).map(([key, label]) => (
             <button
@@ -188,15 +213,15 @@ export function CampaignWalkthrough({
             type="search"
             className="ark-input"
             style={{ paddingLeft: 32 }}
-            placeholder="Search quest, boss, or zone..."
+            placeholder="Filter zone, boss, reward..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
       </section>
 
-      {/* Quest Step Cards */}
-      <div style={{ display: 'grid', gap: 14 }}>
+      {/* Connected Waypoint Node Timeline */}
+      <div className="quest-timeline">
         {filteredQuests.length === 0 ? (
           <div className="grimoire-card">
             <p className="card-subtitle">No missions match this filter in {actGuide.name}.</p>
@@ -206,12 +231,21 @@ export function CampaignWalkthrough({
             const isDone = completedSet.has(quest.id);
             const isUnderleveled = character.level + 2 < quest.recommendedLevel;
             const isFocused = focusedQuestId === quest.id;
+            const shouldOpenByDefault = isFocused || (!isDone && quest.id === firstUncompletedId);
+            const zoneSegments = quest.zoneRoute.split('→').map((s) => s.trim());
 
             return (
               <article
                 key={quest.id}
                 className={`quest-card ${isDone ? 'completed' : ''} ${isFocused ? 'focused' : ''}`}
               >
+                <span
+                  className={`quest-node-dot ${
+                    isDone ? 'done' : quest.type === 'boss' ? 'boss' : quest.type === 'trial' ? 'trial' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+
                 <div className="quest-header">
                   <button
                     type="button"
@@ -223,7 +257,7 @@ export function CampaignWalkthrough({
                     {isDone && <Check size={15} />}
                   </button>
 
-                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 7 }}>
                     <div className="filter-row">
                       <span
                         className={`badge ${
@@ -237,15 +271,14 @@ export function CampaignWalkthrough({
                         }`}
                       >
                         {quest.type === 'boss'
-                          ? 'Act Boss'
+                          ? 'ACT BOSS'
                           : quest.type === 'trial'
-                            ? 'Ascendancy Trial'
+                            ? 'TRIAL'
                             : quest.type === 'side'
-                              ? 'Side Quest'
-                              : 'Main Story'}
+                              ? 'SIDE QUEST'
+                              : 'MAIN STORY'}
                       </span>
-                      <span className="badge">Rec. Lv {quest.recommendedLevel}</span>
-                      <span className="badge">NPC: {quest.npc}</span>
+                      <span className="badge">Lv {quest.recommendedLevel}</span>
                       {quest.permanentReward && (
                         <span className="badge badge-gold">
                           <Zap size={12} /> {quest.permanentReward.label}
@@ -253,76 +286,108 @@ export function CampaignWalkthrough({
                       )}
                       {isUnderleveled && !isDone && (
                         <span className="badge badge-crimson">
-                          Caution: {character.name} is Lv {character.level}
+                          Underleveled (Lv {character.level})
                         </span>
                       )}
                     </div>
 
-                    <h3 style={{ fontSize: '1.08rem', textDecoration: isDone ? 'line-through' : 'none' }}>
+                    <h3
+                      style={{
+                        fontSize: '1.06rem',
+                        textDecoration: isDone ? 'line-through' : 'none',
+                        color: isDone ? 'var(--text-muted)' : 'var(--text-ivory)',
+                      }}
+                    >
                       {quest.order}. {quest.title}
                     </h3>
-                    <div style={{ fontSize: '0.82rem', color: 'var(--gold)' }}>
-                      Route: {quest.zoneRoute}
+
+                    {/* Visual Zone Path Chips */}
+                    <div className="zone-route-chips">
+                      {zoneSegments.map((seg, idx) => (
+                        <span key={`${quest.id}-${seg}-${idx}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                          <span className="zone-chip">{seg}</span>
+                          {idx < zoneSegments.length - 1 && (
+                            <span style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>→</span>
+                          )}
+                        </span>
+                      ))}
                     </div>
-                    <p style={{ fontSize: '0.87rem', color: 'var(--text-parchment)' }}>{quest.summary}</p>
                   </div>
                 </div>
 
-                {/* Step-by-step instructions */}
-                <div className="stat-tile">
-                  <span className="stat-label">Step-by-Step How to Clear</span>
-                  <ol
-                    style={{
-                      margin: '4px 0 0',
-                      paddingLeft: 20,
-                      fontSize: '0.86rem',
-                      color: 'var(--text-ivory)',
-                      display: 'grid',
-                      gap: 5,
-                    }}
-                  >
-                    {quest.beginnerSteps.map((step) => (
-                      <li key={step}>{step}</li>
-                    ))}
-                  </ol>
-                </div>
-
-                {quest.choiceReward && (
-                  <div className="stat-tile" style={{ borderColor: 'var(--border-gold)' }}>
-                    <span className="stat-label">Permanent Choice Bonus</span>
-                    <span style={{ fontSize: '0.85rem', color: 'var(--gold-bright)' }}>
-                      {quest.choiceReward}
+                {/* Collapsible Step & Boss Details (Keeps page super scannable!) */}
+                <details className="grimoire-drawer" open={shouldOpenByDefault}>
+                  <summary>
+                    <span>
+                      {quest.bossTactics
+                        ? `Walkthrough Steps & ${quest.bossTactics.bossName} Boss Tactics`
+                        : `Walkthrough Steps (${quest.beginnerSteps.length})`}
                     </span>
-                  </div>
-                )}
+                    <ChevronDown size={16} />
+                  </summary>
 
-                {quest.bossTactics && (
-                  <div className="boss-box">
-                    <div className="filter-row">
-                      <Skull size={15} color="#ff9c9c" />
-                      <strong>Boss Tactics: {quest.bossTactics.bossName}</strong>
-                      <span className="badge badge-crimson">
-                        <Shield size={11} /> {quest.bossTactics.recommendedRes}
-                      </span>
-                      <span className="badge">
-                        Damage: {quest.bossTactics.damageTypes.join(' / ')}
-                      </span>
+                  <div style={{ display: 'grid', gap: 10, marginTop: 8 }}>
+                    <div className="stat-tile">
+                      <ol
+                        style={{
+                          margin: 0,
+                          paddingLeft: 18,
+                          fontSize: '0.85rem',
+                          color: 'var(--text-ivory)',
+                          display: 'grid',
+                          gap: 5,
+                        }}
+                      >
+                        {quest.beginnerSteps.map((step) => (
+                          <li key={step}>{step}</li>
+                        ))}
+                      </ol>
                     </div>
-                    <div>
-                      <strong>Watch For:</strong> {quest.bossTactics.keyMechanics.join(' · ')}
-                    </div>
-                    <div>
-                      <strong>Dodge Cue:</strong> {quest.bossTactics.dodgeCue}
-                    </div>
-                  </div>
-                )}
 
-                {showProTips && (
-                  <div className="pro-tip-box">
-                    <Sparkles size={13} style={{ marginRight: 6, verticalAlign: '-2px' }} />
-                    <strong>Pro Tip:</strong> {quest.proTip}
+                    {quest.choiceReward && (
+                      <div className="stat-tile" style={{ borderColor: 'var(--border-gold)' }}>
+                        <span className="stat-label">Permanent Choice Bonus</span>
+                        <span style={{ fontSize: '0.84rem', color: 'var(--gold-bright)' }}>
+                          {quest.choiceReward}
+                        </span>
+                      </div>
+                    )}
+
+                    {quest.bossTactics && (
+                      <div className="boss-box">
+                        <div className="filter-row">
+                          <Skull size={15} color="#ff9c9c" />
+                          <strong>{quest.bossTactics.bossName}</strong>
+                          <span className="badge badge-crimson">
+                            <Shield size={11} /> {quest.bossTactics.recommendedRes}
+                          </span>
+                          {quest.bossTactics.damageTypes.map((dmg) => (
+                            <span key={dmg} className="badge">
+                              {dmg}
+                            </span>
+                          ))}
+                        </div>
+                        <div className="filter-row">
+                          {quest.bossTactics.keyMechanics.map((m) => (
+                            <span key={m} className="badge badge-amber">
+                              {m}
+                            </span>
+                          ))}
+                        </div>
+                        <div>
+                          <strong>Dodge Cue:</strong> {quest.bossTactics.dodgeCue}
+                        </div>
+                      </div>
+                    )}
+
+                    {showProTips && (
+                      <div className="pro-tip-box">
+                        <Sparkles size={13} style={{ marginRight: 6, verticalAlign: '-2px' }} />
+                        <strong>Pro Shortcut:</strong> {quest.proTip}
+                      </div>
+                    )}
                   </div>
-                )}
+                </details>
               </article>
             );
           })
