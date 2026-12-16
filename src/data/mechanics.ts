@@ -1,0 +1,146 @@
+import type { MechanicTopic } from '../types/poe2';
+
+export const MECHANICS_CODEX: MechanicTopic[] = [
+  {
+    id: 'mech_gems_spirit',
+    title: 'Skill Gems, Support Sockets & Spirit',
+    category: 'Core Basics',
+    difficulty: 'Beginner',
+    shortSummary: 'Skills live on their own Skill Panel—not inside gear! Spirit powers permanent Auras, Heralds, and Minions.',
+    newbieExplanation: [
+      'In Path of Exile 2, you NEVER have to worry about matching colored sockets on your armour. Every Skill Gem comes with its own Support Gem slots directly in the Skill Menu (press G).',
+      'Uncut Skill Gems drop everywhere: right-click one to carve a brand-new Skill OR upgrade an existing skill to a higher level.',
+      'Support Gems modify how a skill behaves (e.g., Martial Tempo makes it faster, Scattershot adds extra projectiles). Each Support Gem can usually only be equipped ONCE across your character.',
+      'Spirit is your special resource for always-on buffs (Heralds, Wind Dancer, Grim Feast, Archmage, Skeletons). You gain 100 Permanent Spirit from campaign bosses in Acts 1, 3, and 5!',
+    ],
+    proMechanics: [
+      'Use Lesser, Greater, and Perfect Jeweller’s Orbs directly on a Skill Gem to expand it from 2 → 3 → 4 → 5 Support Sockets (6-link equivalent).',
+      'Quality on Skill Gems (Gemcutter’s Prism, up to 20%) adds hidden scaling like extra projectiles, ailment chance, or reservation efficiency.',
+      'Remember to right-click Spirit Gem icons in the Skill Menu to toggle them ON (and assign Weapon Set I / II locks so weapon-swapping doesn’t turn off your auras).',
+    ],
+    actionChecklist: [
+      'Upgrade your primary damage Skill Gem every time a higher-tier Uncut Gem drops.',
+      'Claim +30 Spirit in Act 1 (Freythorn), +30 in Act 3 (Azak Bog), and +40 in Act 5 (Blighted Crypt).',
+      'Check if your Spirit Auras are actually toggled ON in the G menu!',
+    ],
+    commonMistake: 'Equipping a Spirit Gem (like Herald of Thunder) into the Skill Menu but forgetting to right-click it to actually activate it!',
+  },
+  {
+    id: 'mech_defenses_resistances',
+    title: 'Resistances, Armour, Evasion, Energy Shield & Dodge Roll',
+    category: 'Defenses',
+    difficulty: 'Beginner',
+    shortSummary: 'Why bosses one-shot new players—and how capping Resistances + mastering Dodge Roll fixes 90% of deaths.',
+    newbieExplanation: [
+      'Elemental Resistances (Fire, Cold, Lightning) cap at 75%. Taking a 1,000 Fire hit at 0% Res deals 1,000 damage; at 75% Res it deals only 250 damage—that’s 4x more survivability!',
+      'Every time you progress deeper into the campaign (Acts 2→6 and Endgame), Wraeclast applies a Resistance Penalty, so you must keep adding Resistances on rings, boots, belt, and Runes.',
+      'Spacebar Dodge Roll gives brief invulnerability (i-frames) against melee strikes and projectiles—you can roll THROUGH attacks, not just away from them! However, glowing RED AoE slams cannot be i-framed; roll OUT of red areas.',
+      'Armour reduces small/medium Physical hits, Evasion avoids strikes/projectiles, and Energy Shield acts as a rechargeable buffer over Life.',
+    ],
+    proMechanics: [
+      'Armour follows diminishing mitigation against massive hits: Mitigation = Armour / (Armour + 12 × RawHitDamage). Pair Armour with Shield Block or Maximum Life for big slams.',
+      'Evasion uses an entropy counter (preventing unlucky streaks) and cannot evade AoE ground slams unless Acrobatics is allocated.',
+      'Patch 1.0 refined dodge-roll cancel windows and recovery frames against late-game bosses, making reactive rolling much crisper.',
+    ],
+    actionChecklist: [
+      'Aim for 25% Res in Act 1, 45–60% in Acts 2–3, and 75% Fire/Cold/Lightning by Act 5 & Endgame.',
+      'Salvage socketed items at Renly’s Salvaging Bench to earn Artificer’s Shards, punch sockets into your gear, and socket Resist Runes!',
+      'Always wear Boots with 20%+ Movement Speed—walking out of telegraphs saves more lives than any tank stat.',
+    ],
+    commonMistake: 'Keeping 0% Lightning Resistance into the Act 2 Jamanra boss fight or 0% Cold Resistance into Count Geonor.',
+  },
+  {
+    id: 'mech_ailments_1_0',
+    title: 'Damage Scaling & The 1.0 Ailment Rework',
+    category: 'Combat & Ailments',
+    difficulty: 'Intermediate',
+    shortSummary: 'Understand Increased vs More multipliers, Hit vs DoT, and Patch 1.0’s overhauled Poison, Bleed, and Ignite.',
+    newbieExplanation: [
+      '"Increased" damage bonuses ADD together (50% + 50% = 100%). "More" damage bonuses MULTIPLY together (1.5 × 1.5 = 2.25x!). Always prize "More" multipliers on Support Gems and Ascendancies.',
+      'Attack skills scale primarily from your WEAPON’s raw DPS. Spell skills scale primarily from SKILL GEM LEVEL (+Levels on Wands/Staves/Amulets).',
+      'Elemental Ailments (Freeze, Shock, Ignite, Electrocute) build up based on hit damage: Shock makes bosses take +20% more damage; Freeze stops bosses cold!',
+    ],
+    proMechanics: [
+      'Patch 1.0 Ailment Standardization: Poison base duration is now standardized to 4 seconds (scales off base Physical + Chaos hit).',
+      'Patch 1.0 Bleeding Rework: Bleed hits significantly harder per tick and rewards big single-hit Physical attacks + Aggravated Bleed (counts stationary targets as moving).',
+      'Patch 1.0 Ignite Rework: Ignite duration is standardized to 5 seconds; high base Fire hits (like Volcano Bear Slams or Flameblast) produce huge single-stack burns.',
+      'Patch 1.0 Passive Tree Rework: Generic crit chance and automatic ailment nodes were pruned from travel paths—invest into dedicated weapon clusters and Ascendancies.',
+    ],
+    actionChecklist: [
+      'For Attack builds (Ranger, Mercenary, Warrior, Monk, Huntress, Duelist, Shadow): upgrade your weapon every 8–10 levels.',
+      'For Spell/Minion builds (Sorceress, Witch, Druid): hunt for +1 to +4 Level of Skills on weapons & amulets.',
+      'Always apply a Curse or Mark (Conductivity, Flammability, Despair, Vulnerability, Voltaic Mark) on bosses.',
+    ],
+    commonMistake: 'Putting "Spell Damage" gear on an Attack character or "Increased Physical Damage" on an Elemental Spellcaster.',
+  },
+  {
+    id: 'mech_crafting_currency',
+    title: 'Crafting Orbs, Runes & Currency Ladder',
+    category: 'Crafting & Economy',
+    difficulty: 'Beginner',
+    shortSummary: 'No gold-only upgrades—use orbs wisely while leveling and never waste a Divine Orb by accident!',
+    newbieExplanation: [
+      'Orb of Transmutation (White → Blue, 1 mod) & Orb of Augmentation (adds 2nd mod to Blue): use these liberally on good weapons & boots while leveling!',
+      'Regal Orb (Blue → Yellow, adds 3rd mod) & Exalted Orb (adds another mod to Yellow, up to 6 mods): great for turning a strong 2-mod leveling weapon into a beast—Exalted Orbs are common enough in PoE 2 to actually spend!',
+      'Salvaging Bench: break down items with Sockets for Artificer’s Shards (10 = 1 Artificer’s Orb to add a Socket!) and items with Quality for Whetstones/Scraps.',
+      'Disenchanting at town NPCs turns unwanted Magic/Rare gear into Transmutation/Regal Shards. Selling for Gold lets you Respec Passive Nodes anytime at The Hooded One!',
+    ],
+    proMechanics: [
+      'Orb of Alchemy upgrades a Normal item directly to a 4-mod Rare—ideal for crafting Endgame Waystones or high-ilvl jewelry bases.',
+      'Chaos Orb removes 1 random modifier and adds 1 new modifier on a Rare (unlike PoE 1 full reroll). Save Chaos & Divine Orbs for endgame crafting or trade!',
+      'Runes & Soul Cores socketed into gear can now be replaced by socketing a new Rune over the old one, making resistance-fixing between Acts painless.',
+    ],
+    actionChecklist: [
+      'Pick up EVERY item with a Socket or Quality % and salvage it in town.',
+      'Never accidentally use a Divine Orb or Mirror of Kalandra on leveling gear—stash them safely!',
+      'Remember you can respec your Passive Tree anytime for Gold at The Hooded One (and 1.0 includes a free respec for existing characters).',
+    ],
+    commonMistake: 'Hoarding every Transmute, Augment, and Rune until Endgame while struggling through Act 2 with white gear.',
+  },
+  {
+    id: 'mech_ascendancy_trials',
+    title: 'Ascendancy Trials (Sekhemas vs Chaos)',
+    category: 'Core Basics',
+    difficulty: 'Intermediate',
+    shortSummary: 'How to unlock all 8 Ascendancy points smoothly without tilting over Honour loss.',
+    newbieExplanation: [
+      'Ascendancies are your character’s specialized prestige class (26 total across 10 classes in 1.0!). You earn 8 Ascendancy Points total across 4 Trials (2 points per trial).',
+      '1st Ascendancy (Act 2, Lv 22+): Trial of the Sekhemas (1 Floor). Avoid taking hits to protect your Honour bar. Your quest Djinn Barya gives unlimited retries!',
+      '2nd Ascendancy (Act 3, Lv 38+): Temple of Chaos (4 Rooms). No Honour bar—instead you choose one curse/debuff per room. Pick monster HP/Armour buffs over arena hazards.',
+      '3rd & 4th Ascendancies (Lv 64+ & Lv 75+): Run either 3–4 Floor Sekhemas OR 7–10 Room Chaos—whichever mechanic fits your build better!',
+    ],
+    proMechanics: [
+      'Honour Resistance Relics (up to 75% cap) are the single most broken tool for Trial of the Sekhemas—reducing Honour lost per hit by 4x!',
+      'Maximum Life + Energy Shield directly increase your Maximum Honour pool in Sekhemas.',
+      'In Temple of Chaos, never combine "Reduced Recovery" + "Blood Globules" + "Petrifying Statues".',
+    ],
+    actionChecklist: [
+      'Place Honour Resistance & Max Honour Relics on the Relic Altar before starting Sekhemas.',
+      'If stuck on a Trial, level up 3–4 levels and upgrade your weapon—there is zero penalty for waiting.',
+    ],
+    commonMistake: 'Entering Trial of the Sekhemas with an empty Relic Altar and walking straight into flame traps.',
+  },
+  {
+    id: 'mech_atlas_endgame',
+    title: 'Endgame Atlas of Worlds & 75-Point 1.0 Tree',
+    category: 'Endgame',
+    difficulty: 'Pro',
+    shortSummary: 'Navigate the infinite Atlas map, sustain Tier 15 Waystones, stack Precursor Towers, and hunt Conquerors.',
+    newbieExplanation: [
+      'After defeating The Beast in Act 6, you enter the Ziggurat Refuge and unlock the infinite Atlas Map! Insert a Waystone (Tier 1 → 15) into a node to open a portal.',
+      'Always upgrade Waystones with Transmute + Augment (or Alchemy) so monsters drop more Waystones and keep your map pool growing.',
+      'Precursor Towers reveal surrounding fog and let you socket Tablets that add Breach, Ritual, Delirium, Expedition, or Irradiated (+1 Monster Level) to every nearby map!',
+    ],
+    proMechanics: [
+      'Patch 1.0 overhauled the Endgame with a massive 75-point Atlas Passive Tree and the Conquerors of Wraeclast league progression.',
+      'Overlap 2–3 Precursor Towers around a cluster of Boss/Conqueror maps before inserting Quantity/Rarity Tablets to multiply loot exponentially.',
+      'Keep separate "Bossing" vs "Clearing" Waystones: save clean high-tier Waystones without lethal crit/penetration mods for Conqueror Citadels and Pinnacle encounters.',
+    ],
+    actionChecklist: [
+      'Cap 75/75/75 Elemental Resistances and 25%+ Chaos Res before pushing past Tier 5 Waystones.',
+      'Spend your first Atlas points on Waystone Sustain & Drop Tier Upgrade chance.',
+      'Follow directional Citadel beams in the fog to farm Crisis Fragments for Pinnacle Bosses.',
+    ],
+    commonMistake: 'Running unrolled white Waystones (causing you to run out of maps) or blindly entering double-damage-mod Boss maps.',
+  },
+];

@@ -1,0 +1,12 @@
+{
+  "name": "poe2-ark-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Secure Backend-for-Frontend (BFF) for PoE2-ark: Steam OpenID 2.0, GGG Path of Exile OAuth 2.1 + PKCE, character roster persistence, CSRF protection, and rate limiting.",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js",
+    "dev": "node --env-file-if-exists=.env --watch server.js",
+    "test": "node --test test/*.test.js"
+  }
+}
