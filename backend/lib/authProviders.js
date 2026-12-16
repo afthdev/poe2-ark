@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { ALLOWED_ASCENDANCIES, ALLOWED_CLASSES, generateRandomToken } from './security.js';
+import { ALLOWED_ASCENDANCIES, ALLOWED_CLASSES, generateRandomToken, sanitizeText } from './security.js';
 
 const STEAM_OPENID_ENDPOINT = 'https://steamcommunity.com/openid/login';
 const STEAM_ID_RE = /^https:\/\/steamcommunity\.com\/openid\/id\/(\d{17})$/;
@@ -7,6 +7,54 @@ const STEAM_ID_RE = /^https:\/\/steamcommunity\.com\/openid\/id\/(\d{17})$/;
 const GGG_AUTHORIZE_URL = 'https://www.pathofexile.com/oauth/authorize';
 const GGG_TOKEN_URL = 'https://www.pathofexile.com/oauth/token';
 const GGG_API_BASE = 'https://api.pathofexile.com';
+
+const ALLOWED_STEAM_AVATAR_PREFIXES = [
+  'https://avatars.steamstatic.com/',
+  'https://avatars.akamai.steamstatic.com/',
+  'https://avatars.fastly.steamstatic.com/',
+];
+
+function isSafeSteamAvatarUrl(url) {
+  return (
+    typeof url === 'string' &&
+    ALLOWED_STEAM_AVATAR_PREFIXES.some((prefix) => url.startsWith(prefix)) &&
+    url.length < 300
+  );
+}
+
+/**
+ * Fallback public Steam profile lookup when STEAM_API_KEY is not configured.
+ * Uses strict regex extraction on the Steam public XML feed (no XML parser / no DTD / no XXE).
+ */
+async function fetchPublicSteamProfile(steamId) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 3500);
+  try {
+    const res = await fetch(`https://steamcommunity.com/profiles/${steamId}/?xml=1`, {
+      signal: controller.signal,
+      headers: { Accept: 'application/xml, text/xml;q=0.9' },
+    });
+    if (!res.ok) return null;
+    const text = (await res.text()).slice(0, 32 * 1024);
+
+    const nameMatch =
+      /<steamID><!\[CDATA\[([^\]]{1,64})\]\]><\/steamID>/i.exec(text) ||
+      /<steamID>([^<]{1,64})<\/steamID>/i.exec(text);
+    const avatarMatch =
+      /<avatarFull><!\[CDATA\[(https:\/\/[^\]]{1,260})\]\]><\/avatarFull>/i.exec(text) ||
+      /<avatarFull>(https:\/\/[^<]{1,260})<\/avatarFull>/i.exec(text);
+
+    const personaName = nameMatch ? sanitizeText(nameMatch[1], 48) : null;
+    const avatarCandidate = avatarMatch ? avatarMatch[1].trim() : null;
+    const avatarUrl = isSafeSteamAvatarUrl(avatarCandidate) ? avatarCandidate : null;
+
+    return { personaName, avatarUrl };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export function buildSteamAuthUrl({ backendOrigin, state }) {
   const returnTo = `${backendOrigin}/api/auth/steam/callback?state=${encodeURIComponent(state)}`;
@@ -65,14 +113,21 @@ export async function verifySteamOpenIdCallback(searchParams) {
       if (profileRes.ok) {
         const json = await profileRes.json();
         const player = json?.response?.players?.[0];
-        if (player?.personaname) personaName = String(player.personaname).slice(0, 48);
-        if (typeof player?.avatarfull === 'string' && player.avatarfull.startsWith('https://avatars.steamstatic.com/')) {
+        if (player?.personaname) personaName = sanitizeText(String(player.personaname), 48) || personaName;
+        if (isSafeSteamAvatarUrl(player?.avatarfull)) {
           avatarUrl = player.avatarfull;
         }
       }
     } catch {
-      // Fallback safely to masked default persona without leaking errors
+      // Fallback below
     }
+  }
+
+  // If STEAM_API_KEY was absent or did not populate profile, try Steam's public profile XML
+  if (!avatarUrl || personaName.startsWith('Steam Exile ')) {
+    const publicProfile = await fetchPublicSteamProfile(steamId);
+    if (publicProfile?.personaName) personaName = publicProfile.personaName;
+    if (publicProfile?.avatarUrl) avatarUrl = publicProfile.avatarUrl;
   }
 
   return { steamId, personaName, avatarUrl };

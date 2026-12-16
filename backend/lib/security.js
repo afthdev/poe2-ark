@@ -270,7 +270,7 @@ export function appendSetCookie(res, cookieStr) {
 export function applySecurityHeaders(res, allowedOrigins, requestOrigin) {
   res.setHeader(
     'Content-Security-Policy',
-    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://avatars.steamstatic.com data:; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://avatars.steamstatic.com https://avatars.akamai.steamstatic.com https://avatars.fastly.steamstatic.com data:; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
   );
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');

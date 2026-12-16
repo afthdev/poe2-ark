@@ -31,6 +31,7 @@ import {
   fetchGggPoe2Characters,
   verifySteamOpenIdCallback,
 } from './authProviders.js';
+import { parsePob2Code } from './pobImport.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -459,6 +460,21 @@ export function createRequestHandler(options = {}) {
             return sendJson(res, 400, { error: validated.error });
           }
           const created = store.createCharacter(auth.user.id, validated.data);
+          attachSessionCookies(res, auth.session, auth.user, isHttps);
+          return sendJson(res, 201, {
+            character: created,
+            activeCharacterId: auth.user.activeCharacterId,
+            characters: auth.user.characters,
+          });
+        }
+
+        if (method === 'POST' && pathname === '/api/characters/import-pob') {
+          const body = await readJsonBody(req);
+          const parsed = parsePob2Code(body?.code, body?.name || '');
+          if (parsed.error) {
+            return sendJson(res, 400, { error: parsed.error });
+          }
+          const created = store.createCharacter(auth.user.id, parsed.character);
           attachSessionCookies(res, auth.session, auth.user, isHttps);
           return sendJson(res, 201, {
             character: created,

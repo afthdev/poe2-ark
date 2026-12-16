@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   CheckCircle2,
+  Download,
   Link2,
   Plus,
   RefreshCw,
@@ -31,6 +32,7 @@ interface CharacterVaultProps {
   ) => Promise<void>;
   onUpdateCharacter: (characterId: string, patch: Partial<CharacterProfile>) => Promise<void>;
   onDeleteCharacter: (characterId: string) => Promise<void>;
+  onImportPob: (code: string, name?: string) => Promise<void>;
   onSyncGgg: () => Promise<void>;
 }
 
@@ -43,6 +45,7 @@ export function CharacterVault({
   onCreateCharacter,
   onUpdateCharacter,
   onDeleteCharacter,
+  onImportPob,
   onSyncGgg,
 }: CharacterVaultProps) {
   const [newName, setNewName] = useState('');
@@ -51,6 +54,9 @@ export function CharacterVault({
   const [newLevel, setNewLevel] = useState(1);
   const [newAct, setNewAct] = useState(1);
   const [creating, setCreating] = useState(false);
+  const [pobCode, setPobCode] = useState('');
+  const [pobName, setPobName] = useState('');
+  const [importingPob, setImportingPob] = useState(false);
 
   const [editId, setEditId] = useState(activeCharacter.id);
   const [editLevel, setEditLevel] = useState(activeCharacter.level);
@@ -279,16 +285,14 @@ export function CharacterVault({
                       'Select Exile'
                     )}
                   </button>
-                  {characters.length > 1 && (
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-crimson"
-                      aria-label={`Delete ${char.name}`}
-                      onClick={() => setPendingDelete(char)}
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-crimson"
+                    aria-label={`Delete ${char.name}`}
+                    onClick={() => setPendingDelete(char)}
+                  >
+                    <Trash2 size={14} />
+                  </button>
                 </div>
               </div>
             );
@@ -533,6 +537,60 @@ export function CharacterVault({
           </div>
         </form>
       </div>
+
+      {/* Import from Path of Building 2 (PoB2) */}
+      <form
+        className="grimoire-card"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!pobCode.trim()) return;
+          setImportingPob(true);
+          try {
+            await onImportPob(pobCode.trim(), pobName.trim() || undefined);
+            setPobCode('');
+            setPobName('');
+          } finally {
+            setImportingPob(false);
+          }
+        }}
+      >
+        <div className="card-header">
+          <div>
+            <h2 className="card-title">
+              <Download size={19} /> Import Real Character from Path of Building 2 (PoB2)
+            </h2>
+            <p className="card-subtitle">
+              Paste your PoB2 export string to automatically import Class, Ascendancy, Level, Life, ES, Spirit &amp; Resistances.
+            </p>
+          </div>
+        </div>
+        <div className="grid-2" style={{ marginBottom: 12 }}>
+          <label className="field-label">
+            Character Name (optional)
+            <input
+              type="text"
+              className="ark-input"
+              maxLength={40}
+              placeholder="Override imported name"
+              value={pobName}
+              onChange={(e) => setPobName(e.target.value)}
+            />
+          </label>
+          <label className="field-label">
+            PoB2 Export Code
+            <input
+              type="text"
+              className="ark-input"
+              placeholder="Paste base64 export code from PoB2..."
+              value={pobCode}
+              onChange={(e) => setPobCode(e.target.value)}
+            />
+          </label>
+        </div>
+        <button type="submit" className="btn btn-gold btn-sm" disabled={importingPob || !pobCode.trim()}>
+          <Download size={14} /> {importingPob ? 'Importing...' : 'Import PoB2 Character'}
+        </button>
+      </form>
 
       {/* Accessible In-App Delete Confirmation Modal */}
       {pendingDelete && (

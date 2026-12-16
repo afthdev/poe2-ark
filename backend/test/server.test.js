@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { createAppServer } from '../server.js';
 import { signSessionToken, verifySessionToken } from '../lib/security.js';
+import { parsePob2Code } from '../lib/pobImport.js';
 
 async function startTestServer() {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'poe2-ark-test-'));
@@ -137,5 +139,54 @@ test('full auth lifecycle, CSRF enforcement, character CRUD, and security header
     assert.equal(afterLogoutRes.status, 401);
   } finally {
     await srv.close();
+  }
+});
+
+test('Steam user starts with empty roster (never fake demo character) and PoB2 importer parses safely', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'poe2-ark-steam-'));
+  try {
+    const { store } = createAppServer({
+      host: '127.0.0.1',
+      dataDir: tmpDir,
+      sessionSecret: 'test-secret-0123456789abcdef0123456789abcdef',
+    });
+    const steamUser = store.upsertSteamUser({
+      steamId: '76561198000001234',
+      personaName: 'RealSteamPlayer',
+      avatarUrl: 'https://avatars.steamstatic.com/test_full.jpg',
+    });
+    assert.equal(steamUser.displayName, 'RealSteamPlayer');
+    assert.equal(steamUser.characters.length, 0);
+    assert.equal(steamUser.activeCharacterId, null);
+
+    // Valid compressed PoB2 XML
+    const sampleXml = `
+      <PathOfBuilding>
+        <Build level="54" className="Monk" ascendClassName="Invoker" characterName="StormFist">
+          <PlayerStat stat="Life" value="1840"/>
+          <PlayerStat stat="EnergyShield" value="720"/>
+          <PlayerStat stat="Spirit" value="100"/>
+          <PlayerStat stat="FireResist" value="75"/>
+          <PlayerStat stat="ColdResist" value="71"/>
+          <PlayerStat stat="LightningResist" value="68"/>
+          <PlayerStat stat="ChaosResist" value="12"/>
+        </Build>
+      </PathOfBuilding>
+    `;
+    const code = zlib.deflateSync(Buffer.from(sampleXml, 'utf-8')).toString('base64url');
+    const parsed = parsePob2Code(code);
+    assert.equal(parsed.error, undefined);
+    assert.equal(parsed.character.name, 'StormFist');
+    assert.equal(parsed.character.className, 'Monk');
+    assert.equal(parsed.character.ascendancy, 'Invoker');
+    assert.equal(parsed.character.level, 54);
+    assert.equal(parsed.character.stats.life, 1840);
+    assert.equal(parsed.character.stats.lightningRes, 68);
+
+    // Invalid code rejected
+    const bad = parsePob2Code('not-a-valid-pob-code!!!');
+    assert.ok(bad.error);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

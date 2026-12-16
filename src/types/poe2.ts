@@ -57,7 +57,7 @@ export interface CharacterProfile {
   level: number;
   currentAct: number; // 1-6 = Campaign Acts, 7 = Endgame Atlas
   league: string;
-  source: 'demo' | 'manual' | 'ggg';
+  source: 'demo' | 'manual' | 'ggg' | 'pob';
   targetBuildId: string | null;
   stats: CharacterStats;
   completedQuests: string[];

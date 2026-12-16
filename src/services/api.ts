@@ -106,3 +106,17 @@ export async function syncGggCharacters(): Promise<CharacterMutationResponse & {
     { requireCsrf: true },
   );
 }
+
+export async function importPobCharacter(
+  code: string,
+  name?: string,
+): Promise<CharacterMutationResponse> {
+  return apiFetch<CharacterMutationResponse>(
+    '/api/characters/import-pob',
+    {
+      method: 'POST',
+      body: JSON.stringify({ code, name }),
+    },
+    { requireCsrf: true },
+  );
+}

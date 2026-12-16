@@ -215,10 +215,12 @@ export class ArkStore {
 
     let user = this.state.users[claims.uid];
     if (!user) {
-      const characters =
-        Array.isArray(rosterSnapshot?.characters) && rosterSnapshot.characters.length > 0
-          ? rosterSnapshot.characters
-          : createDefaultDemoCharacters();
+      const hasRoster = Array.isArray(rosterSnapshot?.characters);
+      const characters = hasRoster
+        ? rosterSnapshot.characters
+        : claims.ap === 'demo'
+          ? createDefaultDemoCharacters()
+          : [];
       const activeCharacterId =
         rosterSnapshot?.activeCharacterId &&
         characters.some((c) => c.id === rosterSnapshot.activeCharacterId)
@@ -300,10 +302,7 @@ export class ArkStore {
       return existing;
     }
 
-    const starter = createDefaultDemoCharacters()[0];
-    starter.id = `char_${generateRandomToken(8)}`;
-    starter.source = 'manual';
-
+    // Never inject fake demo characters onto a real Steam user account!
     const user = {
       id: userId,
       displayName: personaName || `Steam Exile ${steamId.slice(-4)}`,
@@ -318,8 +317,8 @@ export class ArkStore {
         ggg: null,
       },
       gggToken: null,
-      activeCharacterId: starter.id,
-      characters: [starter],
+      activeCharacterId: null,
+      characters: [],
       rosterUpdatedAt: new Date().toISOString(),
       createdAt: new Date().toISOString(),
     };
@@ -440,7 +439,7 @@ export class ArkStore {
       level: payload.level ?? 1,
       currentAct: payload.currentAct ?? 1,
       league: payload.league || 'Conquerors of Wraeclast (1.0)',
-      source: 'manual',
+      source: payload.source === 'pob' ? 'pob' : payload.source === 'ggg' ? 'ggg' : 'manual',
       targetBuildId: payload.targetBuildId ?? null,
       stats: payload.stats || {
         life: Math.max(80, 50 + (payload.level ?? 1) * 18),

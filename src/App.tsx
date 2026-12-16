@@ -14,6 +14,7 @@ import { BuildForge } from './components/BuildForge';
 import { CampaignWalkthrough } from './components/CampaignWalkthrough';
 import { CharacterVault } from './components/CharacterVault';
 import { CompassDashboard } from './components/CompassDashboard';
+import { ExileOnboarding } from './components/ExileOnboarding';
 import { MechanicsCodex } from './components/MechanicsCodex';
 import { PatchChronicles } from './components/PatchChronicles';
 import { ClassCrest } from './components/PoEVisuals';
@@ -21,6 +22,7 @@ import {
   createCharacter,
   deleteCharacter,
   fetchSession,
+  importPobCharacter,
   logoutSession,
   startDemoSession,
   syncGggCharacters,
@@ -216,6 +218,23 @@ export function App() {
     }
   }
 
+  async function handleImportPob(code: string, name?: string) {
+    try {
+      const res = await importPobCharacter(code, name);
+      setCharacters(res.characters);
+      setActiveCharacterId(res.activeCharacterId);
+      const imported = res.character;
+      if (imported) {
+        setSelectedAct(imported.currentAct);
+        showToast(`Imported ${imported.name} (Lv ${imported.level} ${imported.className}) from PoB2!`);
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'PoB2 import failed.';
+      showToast(message, true);
+      throw err;
+    }
+  }
+
   function handleNavigate(tab: AppTab, opts?: { act?: number; questId?: string }) {
     setActiveTab(tab);
     if (opts?.act) setSelectedAct(opts.act);
@@ -236,13 +255,25 @@ export function App() {
     );
   }
 
-  if (!user || !activeCharacter) {
+  if (!user) {
     return (
       <AuthGate
         providers={providers}
         loading={authBusy}
         authError={authError}
         onStartDemo={handleStartDemo}
+      />
+    );
+  }
+
+  if (!activeCharacter) {
+    return (
+      <ExileOnboarding
+        user={user}
+        providers={providers}
+        onCreateCharacter={handleCreateCharacter}
+        onImportPob={handleImportPob}
+        onLogout={handleLogout}
       />
     );
   }
@@ -312,7 +343,18 @@ export function App() {
 
         <div className="sidebar-footer">
           <div className="user-row">
-            <span>{user.displayName}</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+              {user.avatarUrl && (
+                <img
+                  src={user.avatarUrl}
+                  alt={user.displayName}
+                  style={{ width: 24, height: 24, borderRadius: 6, objectFit: 'cover' }}
+                />
+              )}
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {user.displayName}
+              </span>
+            </div>
             <span className="badge badge-teal">{user.authProvider.toUpperCase()}</span>
           </div>
           <button type="button" className="btn btn-sm" onClick={handleLogout}>
@@ -407,6 +449,7 @@ export function App() {
               onCreateCharacter={handleCreateCharacter}
               onUpdateCharacter={handleUpdateById}
               onDeleteCharacter={handleDeleteCharacter}
+              onImportPob={handleImportPob}
               onSyncGgg={handleSyncGgg}
             />
           )}
