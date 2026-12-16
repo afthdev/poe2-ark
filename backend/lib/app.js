@@ -9,7 +9,6 @@ import {
   buildClearSessionCookie,
   buildCookieString,
   buildSessionCookie,
-  generateRandomToken,
   getCookieName,
   getSessionCookieName,
   isValidSafeId,
@@ -23,14 +22,6 @@ import {
   verifySessionToken,
 } from './security.js';
 import { ArkStore } from './store.js';
-import {
-  buildGggAuthorizeUrl,
-  buildSteamAuthUrl,
-  createPkcePair,
-  exchangeGggCode,
-  fetchGggPoe2Characters,
-  verifySteamOpenIdCallback,
-} from './authProviders.js';
 import { parsePob2Code, resolvePobInput } from './pobImport.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -43,14 +34,7 @@ function sendJson(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
-function redirect(res, location) {
-  res.statusCode = 302;
-  res.setHeader('Location', location);
-  res.end();
-}
-
 async function readJsonBody(req) {
-  // Support pre-parsed body from serverless runtimes if present
   if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) {
     return req.body;
   }
@@ -98,7 +82,7 @@ export function createRequestHandler(options = {}) {
   const store = new ArkStore(dataDir);
   const sessionSecret = options.sessionSecret || resolveSessionSecret(dataDir);
   const apiLimiter = new RateLimiter({ windowMs: 60_000, maxRequests: 180 });
-  const authLimiter = new RateLimiter({ windowMs: 60_000, maxRequests: 30 });
+  const sessionLimiter = new RateLimiter({ windowMs: 60_000, maxRequests: 40 });
 
   function resolveOrigins(req) {
     const appOrigin =
@@ -123,16 +107,11 @@ export function createRequestHandler(options = {}) {
     return { appOrigin, backendOrigin, isHttps, allowedOrigins };
   }
 
-  function getProviderStatus() {
-    const gggClientId = process.env.GGG_CLIENT_ID?.trim() || '';
-    const gggClientSecret = process.env.GGG_CLIENT_SECRET?.trim() || '';
-    const steamApiKey = process.env.STEAM_API_KEY?.trim() || '';
+  function getAppMeta() {
     return {
-      steamOpenIdEnabled: true,
-      steamWebApiConfigured: Boolean(steamApiKey),
-      gggOAuthConfigured: Boolean(gggClientId && gggClientSecret),
       latestPatch: '1.0.0c',
       league: 'Conquerors of Wraeclast (1.0)',
+      importMode: 'pob2',
     };
   }
 
@@ -142,16 +121,13 @@ export function createRequestHandler(options = {}) {
       uid: user.id,
       csrf: session.csrfToken,
       dn: user.displayName,
-      av: user.avatarUrl,
-      ap: user.authProvider,
-      st: user.linkedProviders?.steam || null,
-      gg: user.linkedProviders?.ggg || null,
+      md: user.mode || 'exile',
     };
   }
 
   function attachSessionCookies(res, session, user, isHttps) {
-    const token = signSessionToken(buildSessionClaims(session, user), sessionSecret);
-    appendSetCookie(res, buildSessionCookie(token, isHttps));
+    const token = signSessionToken(buildSessionClaims(session, user), sessionSecret, 60 * 60 * 24 * 7);
+    appendSetCookie(res, buildSessionCookie(token, isHttps, 60 * 60 * 24 * 7));
 
     const rosterCookieName = getCookieName('poe2_ark_roster', isHttps);
     const rosterToken = signCompressedPayload(
@@ -167,10 +143,9 @@ export function createRequestHandler(options = {}) {
     }
   }
 
-  function clearAllAuthCookies(res, isHttps) {
+  function clearAllSessionCookies(res, isHttps) {
     appendSetCookie(res, buildClearSessionCookie(isHttps));
     appendSetCookie(res, buildCookieString(getCookieName('poe2_ark_roster', isHttps), '', isHttps, 0));
-    appendSetCookie(res, buildCookieString(getCookieName('poe2_ark_oauth', isHttps), '', isHttps, 0));
   }
 
   function authenticateRequest(req, isHttps) {
@@ -190,7 +165,6 @@ export function createRequestHandler(options = {}) {
     const existingSession = store.getSession(claims.sid);
     const existingUser = existingSession ? store.getUser(existingSession.userId) : null;
     if (existingSession && existingUser) {
-      // If a newer roster snapshot exists in the signed cookie (from another serverless instance), sync it
       if (
         rosterSnapshot?.updatedAt &&
         Array.isArray(rosterSnapshot.characters) &&
@@ -204,7 +178,6 @@ export function createRequestHandler(options = {}) {
       return { session: existingSession, user: existingUser };
     }
 
-    // Serverless cold-start hydration from cryptographically verified HS256 cookie claims
     if (process.env.VERCEL && claims.csrf) {
       return store.hydrateFromStatelessClaims(claims, rosterSnapshot);
     }
@@ -230,7 +203,7 @@ export function createRequestHandler(options = {}) {
   }
 
   async function handler(req, res) {
-    const { appOrigin, backendOrigin, isHttps, allowedOrigins } = resolveOrigins(req);
+    const { backendOrigin, isHttps, allowedOrigins } = resolveOrigins(req);
     const requestOrigin = req.headers.origin;
     applySecurityHeaders(res, allowedOrigins, requestOrigin);
 
@@ -246,10 +219,10 @@ export function createRequestHandler(options = {}) {
 
     const forwardedFor = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
     const clientIp = forwardedFor || req.socket?.remoteAddress || '127.0.0.1';
-    const { pathname, searchParams } = resolvePathname(req, backendOrigin);
+    const { pathname } = resolvePathname(req, backendOrigin);
 
-    const limiter = pathname.startsWith('/api/auth/') ? authLimiter : apiLimiter;
-    const rate = limiter.check(`${clientIp}:${pathname.startsWith('/api/auth/') ? 'auth' : 'api'}`);
+    const limiter = pathname.startsWith('/api/session') ? sessionLimiter : apiLimiter;
+    const rate = limiter.check(`${clientIp}:${pathname.startsWith('/api/session') ? 'session' : 'api'}`);
     if (!rate.allowed) {
       return sendJson(res, 429, { error: 'Too many requests. Please slow down.' });
     }
@@ -259,187 +232,145 @@ export function createRequestHandler(options = {}) {
         return sendJson(res, 200, {
           ok: true,
           service: 'poe2-ark-bff',
-          providers: getProviderStatus(),
+          meta: getAppMeta(),
         });
       }
 
-      if (method === 'GET' && pathname === '/api/auth/session') {
+      // Check existing workspace session (no login barrier — auto-provisions or resumes)
+      if (method === 'GET' && pathname === '/api/session') {
         const auth = authenticateRequest(req, isHttps);
         if (!auth) {
           return sendJson(res, 200, {
-            authenticated: false,
-            providers: getProviderStatus(),
+            active: false,
+            meta: getAppMeta(),
           });
         }
         return sendJson(res, 200, {
-          authenticated: true,
+          active: true,
           csrfToken: auth.session.csrfToken,
           user: store.getSafeUserView(auth.user),
           characters: auth.user.characters,
-          providers: getProviderStatus(),
+          meta: getAppMeta(),
         });
       }
 
-      if (method === 'POST' && pathname === '/api/auth/demo') {
-        const user = store.ensureDemoUser('demo_exile');
+      // Start workspace session (either empty Exile workspace or Sample Demo preview)
+      if (method === 'POST' && pathname === '/api/session/start') {
+        const body = await readJsonBody(req);
+        const mode = body?.mode === 'demo' ? 'demo' : 'exile';
+        const user = store.createWorkspaceUser({ mode });
         const session = store.createSession(user.id);
         attachSessionCookies(res, session, user, isHttps);
         return sendJson(res, 200, {
-          authenticated: true,
+          active: true,
           csrfToken: session.csrfToken,
           user: store.getSafeUserView(user),
           characters: user.characters,
-          providers: getProviderStatus(),
+          meta: getAppMeta(),
         });
       }
 
-      if (method === 'GET' && pathname === '/api/auth/steam/start') {
-        const state = generateRandomToken(20);
-        const statePayload = { provider: 'steam', state };
-        store.saveOAuthState(state, statePayload);
-        const oauthToken = signSessionToken(statePayload, sessionSecret, 600);
-        appendSetCookie(
-          res,
-          buildCookieString(getCookieName('poe2_ark_oauth', isHttps), oauthToken, isHttps, 600),
-        );
-        const steamUrl = buildSteamAuthUrl({ backendOrigin, state });
-        return redirect(res, steamUrl);
-      }
-
-      if (method === 'GET' && pathname === '/api/auth/steam/callback') {
-        const state = searchParams.get('state') || '';
-        const cookies = parseCookies(req.headers.cookie);
-        const oauthCookie = cookies[getCookieName('poe2_ark_oauth', isHttps)];
-        const cookieState = oauthCookie ? verifySessionToken(oauthCookie, sessionSecret) : null;
-        const pending =
-          store.consumeOAuthState(state) ||
-          (cookieState?.provider === 'steam' && timingSafeStringEqual(cookieState.state || '', state)
-            ? cookieState
-            : null);
-
-        appendSetCookie(res, buildCookieString(getCookieName('poe2_ark_oauth', isHttps), '', isHttps, 0));
-
-        if (!pending || pending.provider !== 'steam') {
-          return redirect(res, `${appOrigin}/?authError=invalid_steam_state`);
-        }
-
-        const verified = await verifySteamOpenIdCallback(searchParams);
-        if (verified.error) {
-          return redirect(res, `${appOrigin}/?authError=steam_verification_failed`);
-        }
-
-        const user = store.upsertSteamUser(verified);
-        const session = store.createSession(user.id);
-        attachSessionCookies(res, session, user, isHttps);
-        return redirect(res, `${appOrigin}/?connected=steam`);
-      }
-
-      if (method === 'GET' && pathname === '/api/auth/ggg/start') {
-        const clientId = process.env.GGG_CLIENT_ID?.trim();
-        const clientSecret = process.env.GGG_CLIENT_SECRET?.trim();
-        if (!clientId || !clientSecret) {
-          return redirect(res, `${appOrigin}/?authError=ggg_not_configured`);
-        }
-
-        const existingAuth = authenticateRequest(req, isHttps);
-        const state = generateRandomToken(20);
-        const { verifier, challenge } = createPkcePair();
-        const statePayload = {
-          provider: 'ggg',
-          state,
-          codeVerifier: verifier,
-          linkUserId: existingAuth?.user?.id || null,
-        };
-        store.saveOAuthState(state, statePayload);
-        const oauthToken = signSessionToken(statePayload, sessionSecret, 600);
-        appendSetCookie(
-          res,
-          buildCookieString(getCookieName('poe2_ark_oauth', isHttps), oauthToken, isHttps, 600),
-        );
-
-        const redirectUri =
-          process.env.GGG_REDIRECT_URI?.trim() || `${backendOrigin}/api/auth/ggg/callback`;
-        const gggUrl = buildGggAuthorizeUrl({
-          clientId,
-          redirectUri,
-          state,
-          codeChallenge: challenge,
-        });
-        return redirect(res, gggUrl);
-      }
-
-      if (method === 'GET' && pathname === '/api/auth/ggg/callback') {
-        const state = searchParams.get('state') || '';
-        const code = searchParams.get('code') || '';
-        const cookies = parseCookies(req.headers.cookie);
-        const oauthCookie = cookies[getCookieName('poe2_ark_oauth', isHttps)];
-        const cookieState = oauthCookie ? verifySessionToken(oauthCookie, sessionSecret) : null;
-        const pending =
-          store.consumeOAuthState(state) ||
-          (cookieState?.provider === 'ggg' && timingSafeStringEqual(cookieState.state || '', state)
-            ? cookieState
-            : null);
-
-        appendSetCookie(res, buildCookieString(getCookieName('poe2_ark_oauth', isHttps), '', isHttps, 0));
-
-        if (!pending || pending.provider !== 'ggg' || !code) {
-          return redirect(res, `${appOrigin}/?authError=invalid_ggg_state`);
-        }
-
-        const clientId = process.env.GGG_CLIENT_ID?.trim();
-        const clientSecret = process.env.GGG_CLIENT_SECRET?.trim();
-        const redirectUri =
-          process.env.GGG_REDIRECT_URI?.trim() || `${backendOrigin}/api/auth/ggg/callback`;
-        const userAgent =
-          process.env.GGG_USER_AGENT?.trim() || 'OAuth poe2-ark/1.0.0 (contact: local-dev)';
-
-        const tokenResult = await exchangeGggCode({
-          code,
-          codeVerifier: pending.codeVerifier,
-          clientId,
-          clientSecret,
-          redirectUri,
-          userAgent,
-        });
-        if (tokenResult.error) {
-          return redirect(res, `${appOrigin}/?authError=ggg_token_failed`);
-        }
-
-        const charsResult = await fetchGggPoe2Characters({
-          accessToken: tokenResult.accessToken,
-          userAgent,
-        });
-
-        const user = store.linkOrUpsertGggUser(pending.linkUserId, {
-          accountName: tokenResult.accountName,
-          accessToken: tokenResult.accessToken,
-          expiresAt: tokenResult.expiresAt,
-          syncedCharacters: charsResult.characters || [],
-        });
-
-        const session = store.createSession(user.id);
-        attachSessionCookies(res, session, user, isHttps);
-        return redirect(res, `${appOrigin}/?connected=ggg`);
-      }
-
-      if (method === 'POST' && pathname === '/api/auth/logout') {
+      // Reset workspace & clear signed cookies
+      if (method === 'POST' && pathname === '/api/session/reset') {
         const auth = authenticateRequest(req, isHttps);
         if (!auth) {
-          clearAllAuthCookies(res, isHttps);
+          clearAllSessionCookies(res, isHttps);
           return sendJson(res, 200, { ok: true });
         }
         if (!requireCsrf(req, auth.session)) {
           return sendJson(res, 403, { error: 'Invalid or missing CSRF token.' });
         }
         store.invalidateUserSessions(auth.user.id, auth.session.sessionId);
-        clearAllAuthCookies(res, isHttps);
+        clearAllSessionCookies(res, isHttps);
         return sendJson(res, 200, { ok: true });
       }
 
+      // First-time PoB2 import or manual creation can bootstrap a session seamlessly if none exists yet
+      if (method === 'POST' && pathname === '/api/characters/import-pob') {
+        const existingAuth = authenticateRequest(req, isHttps);
+        if (existingAuth && !requireCsrf(req, existingAuth.session)) {
+          return sendJson(res, 403, { error: 'Invalid or missing CSRF token.' });
+        }
+
+        const body = await readJsonBody(req);
+        const resolved = await resolvePobInput(body?.code);
+        if (resolved.error) {
+          return sendJson(res, 400, { error: resolved.error });
+        }
+        const parsed = parsePob2Code(resolved.rawCode, body?.name || '', resolved.sourceUrl);
+        if (parsed.error) {
+          return sendJson(res, 400, { error: parsed.error });
+        }
+
+        const user = existingAuth ? existingAuth.user : store.createWorkspaceUser({ mode: 'exile' });
+        const session = existingAuth ? existingAuth.session : store.createSession(user.id);
+
+        if (existingAuth && body?.characterId && isValidSafeId(body.characterId)) {
+          const updated = store.updateCharacter(user.id, body.characterId, {
+            name: body?.name ? parsed.character.name : undefined,
+            className: parsed.character.className,
+            ascendancy: parsed.character.ascendancy,
+            level: parsed.character.level,
+            stats: parsed.character.stats,
+            pobData: parsed.character.pobData,
+            source: 'pob',
+            setActive: true,
+          });
+          if (!updated) {
+            return sendJson(res, 404, { error: 'Target character not found.' });
+          }
+          attachSessionCookies(res, session, user, isHttps);
+          return sendJson(res, 200, {
+            csrfToken: session.csrfToken,
+            user: store.getSafeUserView(user),
+            character: updated,
+            activeCharacterId: user.activeCharacterId,
+            characters: user.characters,
+          });
+        }
+
+        const created = store.createCharacter(user.id, parsed.character);
+        attachSessionCookies(res, session, user, isHttps);
+        return sendJson(res, 201, {
+          csrfToken: session.csrfToken,
+          user: store.getSafeUserView(user),
+          character: created,
+          activeCharacterId: user.activeCharacterId,
+          characters: user.characters,
+        });
+      }
+
+      if (method === 'POST' && pathname === '/api/characters') {
+        const existingAuth = authenticateRequest(req, isHttps);
+        if (existingAuth && !requireCsrf(req, existingAuth.session)) {
+          return sendJson(res, 403, { error: 'Invalid or missing CSRF token.' });
+        }
+
+        const body = await readJsonBody(req);
+        const validated = validateCharacterPayload(body, { partial: false });
+        if (validated.error) {
+          return sendJson(res, 400, { error: validated.error });
+        }
+
+        const user = existingAuth ? existingAuth.user : store.createWorkspaceUser({ mode: 'exile' });
+        const session = existingAuth ? existingAuth.session : store.createSession(user.id);
+
+        const created = store.createCharacter(user.id, validated.data);
+        attachSessionCookies(res, session, user, isHttps);
+        return sendJson(res, 201, {
+          csrfToken: session.csrfToken,
+          user: store.getSafeUserView(user),
+          character: created,
+          activeCharacterId: user.activeCharacterId,
+          characters: user.characters,
+        });
+      }
+
+      // Protected character read/update/delete routes
       if (pathname === '/api/characters' || pathname.startsWith('/api/characters/')) {
         const auth = authenticateRequest(req, isHttps);
         if (!auth) {
-          return sendJson(res, 401, { error: 'Authentication required.' });
+          return sendJson(res, 401, { error: 'Active session required.' });
         }
 
         if (method === 'GET' && pathname === '/api/characters') {
@@ -451,88 +382,6 @@ export function createRequestHandler(options = {}) {
 
         if (!requireCsrf(req, auth.session)) {
           return sendJson(res, 403, { error: 'Invalid or missing CSRF token.' });
-        }
-
-        if (method === 'POST' && pathname === '/api/characters') {
-          const body = await readJsonBody(req);
-          const validated = validateCharacterPayload(body, { partial: false });
-          if (validated.error) {
-            return sendJson(res, 400, { error: validated.error });
-          }
-          const created = store.createCharacter(auth.user.id, validated.data);
-          attachSessionCookies(res, auth.session, auth.user, isHttps);
-          return sendJson(res, 201, {
-            character: created,
-            activeCharacterId: auth.user.activeCharacterId,
-            characters: auth.user.characters,
-          });
-        }
-
-        if (method === 'POST' && pathname === '/api/characters/import-pob') {
-          const body = await readJsonBody(req);
-          const resolved = await resolvePobInput(body?.code);
-          if (resolved.error) {
-            return sendJson(res, 400, { error: resolved.error });
-          }
-          const parsed = parsePob2Code(resolved.rawCode, body?.name || '', resolved.sourceUrl);
-          if (parsed.error) {
-            return sendJson(res, 400, { error: parsed.error });
-          }
-
-          // Optional: update existing character in-place while preserving campaign quest progress!
-          if (body?.characterId && isValidSafeId(body.characterId)) {
-            const updated = store.updateCharacter(auth.user.id, body.characterId, {
-              name: body?.name ? parsed.character.name : undefined,
-              className: parsed.character.className,
-              ascendancy: parsed.character.ascendancy,
-              level: parsed.character.level,
-              stats: parsed.character.stats,
-              pobData: parsed.character.pobData,
-              source: 'pob',
-              setActive: true,
-            });
-            if (!updated) {
-              return sendJson(res, 404, { error: 'Target character not found.' });
-            }
-            attachSessionCookies(res, auth.session, auth.user, isHttps);
-            return sendJson(res, 200, {
-              character: updated,
-              activeCharacterId: auth.user.activeCharacterId,
-              characters: auth.user.characters,
-            });
-          }
-
-          const created = store.createCharacter(auth.user.id, parsed.character);
-          attachSessionCookies(res, auth.session, auth.user, isHttps);
-          return sendJson(res, 201, {
-            character: created,
-            activeCharacterId: auth.user.activeCharacterId,
-            characters: auth.user.characters,
-          });
-        }
-
-        if (method === 'POST' && pathname === '/api/characters/sync-ggg') {
-          if (!auth.user.gggToken?.accessToken) {
-            return sendJson(res, 400, {
-              error: 'Connect your Grinding Gear Games PoE account first to sync live characters.',
-            });
-          }
-          const userAgent =
-            process.env.GGG_USER_AGENT?.trim() || 'OAuth poe2-ark/1.0.0 (contact: local-dev)';
-          const result = await fetchGggPoe2Characters({
-            accessToken: auth.user.gggToken.accessToken,
-            userAgent,
-          });
-          if (result.error) {
-            return sendJson(res, 502, { error: result.error });
-          }
-          store.mergeSyncedCharacters(auth.user, result.characters);
-          attachSessionCookies(res, auth.session, auth.user, isHttps);
-          return sendJson(res, 200, {
-            syncedCount: result.characters.length,
-            activeCharacterId: auth.user.activeCharacterId,
-            characters: auth.user.characters,
-          });
         }
 
         const idMatch = /^\/api\/characters\/([^/]+)$/.exec(pathname);

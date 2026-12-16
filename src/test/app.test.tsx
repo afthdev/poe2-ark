@@ -59,55 +59,48 @@ describe('PoE2-ark App Integration', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders AuthGate when unauthenticated and enters personalized dashboard on Demo sign-in', async () => {
-    const unauthSession: SessionResponse = {
-      authenticated: false,
-      providers: {
-        steamOpenIdEnabled: true,
-        steamWebApiConfigured: false,
-        gggOAuthConfigured: false,
+  it('renders PoB2-first Entry Hub with poe.ninja guide and enters personalized dashboard on Sample Preview', async () => {
+    const emptySession: SessionResponse = {
+      active: false,
+      meta: {
         latestPatch: '1.0.0c',
         league: 'Conquerors of Wraeclast (1.0)',
+        importMode: 'pob2',
       },
     };
 
     const demoSession: SessionResponse = {
-      authenticated: true,
+      active: true,
       csrfToken: 'csrf_test_token',
       user: {
-        id: 'demo_exile',
-        displayName: 'Exile Wanderer',
-        avatarUrl: null,
-        authProvider: 'demo',
+        id: 'exile_sample',
+        displayName: 'Sample Roster',
+        mode: 'demo',
         activeCharacterId: SAMPLE_CHAR.id,
-        linkedProviders: {
-          steam: { connected: false },
-          ggg: { connected: false },
-        },
       },
       characters: [SAMPLE_CHAR],
-      providers: unauthSession.providers,
+      meta: emptySession.meta,
     };
 
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
-      if (url.includes('/api/auth/session')) {
-        return new Response(JSON.stringify(unauthSession), { status: 200 });
-      }
-      if (url.includes('/api/auth/demo')) {
+      if (url.includes('/api/session/start')) {
         return new Response(JSON.stringify(demoSession), { status: 200 });
+      }
+      if (url.includes('/api/session')) {
+        return new Response(JSON.stringify(emptySession), { status: 200 });
       }
       return new Response(JSON.stringify({ ok: true }), { status: 200 });
     });
 
     render(<App />);
 
-    // Wait for AuthGate
-    expect(await screen.findByText(/Authenticate Your Exile/i)).toBeInTheDocument();
-    expect(screen.getByText(/Sign in with Steam OpenID/i)).toBeInTheDocument();
+    // Verify PoB2-first Entry Hub renders with poe.ninja steps and zero Steam/GGG login buttons
+    expect(await screen.findByText(/How to Get Your PoB2 Export Code/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Sign in with Steam/i)).not.toBeInTheDocument();
 
-    // Enter Instant Demo
-    fireEvent.click(screen.getByRole('button', { name: /Enter Instantly/i }));
+    // Enter Sample Preview
+    fireEvent.click(screen.getByRole('button', { name: /Preview with Sample Exiles/i }));
 
     // Verify Exile's Compass renders character-specific diagnostics
     expect(await screen.findByText(/Exile’s Compass — Kestrel_Ark/i)).toBeInTheDocument();

@@ -2,11 +2,9 @@ import { useState } from 'react';
 import {
   CheckCircle2,
   Download,
-  Link2,
+  ExternalLink,
   Plus,
-  RefreshCw,
   Save,
-  Shield,
   Trash2,
   Users,
 } from 'lucide-react';
@@ -14,16 +12,14 @@ import { AttributeTriBar, ClassCrest, ElementalResMatrix, LifeEsGlobe } from './
 import { POE2_CLASSES, getAscendanciesForClass } from '../data/classes';
 import { BUILD_GUIDES } from '../data/builds';
 import type {
+  AppMeta,
   AscendancyName,
   CharacterProfile,
   PoeClassName,
-  ProviderStatus,
-  SafeUser,
 } from '../types/poe2';
 
 interface CharacterVaultProps {
-  user: SafeUser;
-  providers: ProviderStatus;
+  meta: AppMeta;
   characters: CharacterProfile[];
   activeCharacter: CharacterProfile;
   onSelectCharacter: (characterId: string) => Promise<void>;
@@ -33,12 +29,10 @@ interface CharacterVaultProps {
   onUpdateCharacter: (characterId: string, patch: Partial<CharacterProfile>) => Promise<void>;
   onDeleteCharacter: (characterId: string) => Promise<void>;
   onImportPob: (code: string, options?: { name?: string; characterId?: string }) => Promise<void>;
-  onSyncGgg: () => Promise<void>;
 }
 
 export function CharacterVault({
-  user,
-  providers,
+  meta,
   characters,
   activeCharacter,
   onSelectCharacter,
@@ -46,7 +40,6 @@ export function CharacterVault({
   onUpdateCharacter,
   onDeleteCharacter,
   onImportPob,
-  onSyncGgg,
 }: CharacterVaultProps) {
   const [newName, setNewName] = useState('');
   const [newClass, setNewClass] = useState<PoeClassName>('Duelist');
@@ -54,6 +47,7 @@ export function CharacterVault({
   const [newLevel, setNewLevel] = useState(1);
   const [newAct, setNewAct] = useState(1);
   const [creating, setCreating] = useState(false);
+
   const [pobCode, setPobCode] = useState('');
   const [pobName, setPobName] = useState('');
   const [pobUpdateExisting, setPobUpdateExisting] = useState(true);
@@ -72,7 +66,6 @@ export function CharacterVault({
   const [editChaos, setEditChaos] = useState(activeCharacter.stats.chaosRes);
   const [editNotes, setEditNotes] = useState(activeCharacter.notes);
   const [savingEdit, setSavingEdit] = useState(false);
-  const [syncing, setSyncing] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<CharacterProfile | null>(null);
 
   if (editId !== activeCharacter.id) {
@@ -102,7 +95,7 @@ export function CharacterVault({
         ascendancy: newAsc,
         level: newLevel,
         currentAct: newAct,
-        league: providers.league,
+        league: meta.league,
         targetBuildId: matchingBuild,
         stats: {
           life: Math.max(90, 50 + newLevel * 22),
@@ -149,91 +142,98 @@ export function CharacterVault({
     }
   }
 
-  async function handleSyncGgg() {
-    setSyncing(true);
-    try {
-      await onSyncGgg();
-    } finally {
-      setSyncing(false);
-    }
-  }
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      {/* Account Links */}
-      <section className="grimoire-card highlight">
+      {/* Primary PoB2 / poe.ninja Sync Card */}
+      <form
+        className="grimoire-card highlight"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!pobCode.trim()) return;
+          setImportingPob(true);
+          try {
+            await onImportPob(pobCode.trim(), {
+              name: pobName.trim() || undefined,
+              characterId: pobUpdateExisting ? activeCharacter.id : undefined,
+            });
+            setPobCode('');
+            setPobName('');
+          } finally {
+            setImportingPob(false);
+          }
+        }}
+      >
         <div className="card-header">
           <div>
             <h1 className="card-title">
-              <Link2 size={20} /> Steam &amp; Path of Exile Account Sync
+              <Download size={20} /> Sync Your Real Character via poe.ninja / PoB2
             </h1>
             <p className="card-subtitle">
-              Signed in as <strong>{user.displayName}</strong> ({user.authProvider.toUpperCase()}).
+              Grab your PoB2 code from{' '}
+              <a href="https://poe.ninja/poe2" target="_blank" rel="noreferrer">
+                poe.ninja/poe2 <ExternalLink size={12} style={{ verticalAlign: '-1px' }} />
+              </a>{' '}
+              (Character Profile → <strong>Copy PoB Code</strong>) or paste a{' '}
+              <code>https://pobb.in/...</code> link below.
             </p>
           </div>
-          <span className="badge badge-teal">
-            <Shield size={12} /> HttpOnly + CSRF Protected
-          </span>
-        </div>
-
-        <div className="grid-2">
-          <div className="stat-tile" style={{ gap: 10 }}>
-            <div className="filter-row" style={{ justifyContent: 'space-between' }}>
-              <span className="stat-label">Steam OpenID 2.0</span>
-              <span className={`badge ${user.linkedProviders.steam.connected ? 'badge-teal' : 'badge-amber'}`}>
-                {user.linkedProviders.steam.connected ? 'Connected' : 'Ready'}
-              </span>
-            </div>
-            {user.linkedProviders.steam.connected ? (
-              <div style={{ fontSize: '0.85rem' }}>
-                Linked: <strong>{user.linkedProviders.steam.personaName}</strong> ({user.linkedProviders.steam.steamIdMasked})
-              </div>
-            ) : (
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-parchment)' }}>
-                Link your Steam account immediately via OpenID 2.0.
-              </span>
-            )}
-            <a className="btn btn-steam btn-sm" href="/api/auth/steam/start">
-              {user.linkedProviders.steam.connected ? 'Reconnect Steam' : 'Sign in / Link Steam OpenID'}
-            </a>
-          </div>
-
-          <div className="stat-tile" style={{ gap: 10 }}>
-            <div className="filter-row" style={{ justifyContent: 'space-between' }}>
-              <span className="stat-label">Grinding Gear Games OAuth 2.1</span>
-              <span className={`badge ${user.linkedProviders.ggg.connected ? 'badge-teal' : providers.gggOAuthConfigured ? 'badge-gold' : 'badge-amber'}`}>
-                {user.linkedProviders.ggg.connected ? 'Synced' : providers.gggOAuthConfigured ? 'Ready' : 'Needs Env Keys'}
-              </span>
-            </div>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-parchment)' }}>
-              {user.linkedProviders.ggg.connected
-                ? `Account: ${user.linkedProviders.ggg.accountName}`
-                : 'Add GGG_CLIENT_ID & GGG_CLIENT_SECRET in Vercel backend env to pull live PoE 2 characters.'}
-            </span>
-            <div className="filter-row">
-              {providers.gggOAuthConfigured && (
-                <a className="btn btn-gold btn-sm" href="/api/auth/ggg/start">
-                  Connect PoE 2 OAuth
-                </a>
-              )}
-              <button
-                type="button"
-                className="btn btn-sm"
-                disabled={!user.linkedProviders.ggg.connected || syncing}
-                onClick={handleSyncGgg}
-              >
-                <RefreshCw size={14} /> {syncing ? 'Syncing...' : 'Sync PoE 2 Characters'}
-              </button>
-            </div>
+          <div className="filter-row">
+            <button
+              type="button"
+              className={`pill-btn ${pobUpdateExisting ? 'active' : ''}`}
+              onClick={() => setPobUpdateExisting(true)}
+            >
+              Update {activeCharacter.name}
+            </button>
+            <button
+              type="button"
+              className={`pill-btn ${!pobUpdateExisting ? 'active' : ''}`}
+              onClick={() => setPobUpdateExisting(false)}
+            >
+              Import as New Exile
+            </button>
           </div>
         </div>
-      </section>
+
+        <div className="grid-2" style={{ marginBottom: 12 }}>
+          <label className="field-label">
+            PoB2 Export Code or https://pobb.in/... Link
+            <input
+              type="text"
+              className="ark-input"
+              placeholder="eNrtW1tv2zYQf... or https://pobb.in/AbCdEf123456"
+              value={pobCode}
+              onChange={(e) => setPobCode(e.target.value)}
+            />
+          </label>
+          <label className="field-label">
+            Character Name (optional override)
+            <input
+              type="text"
+              className="ark-input"
+              maxLength={40}
+              placeholder="Leave blank to keep existing / imported name"
+              value={pobName}
+              onChange={(e) => setPobName(e.target.value)}
+            />
+          </label>
+        </div>
+
+        <button type="submit" className="btn btn-gold" disabled={importingPob || !pobCode.trim()}>
+          <Download size={15} />{' '}
+          {importingPob
+            ? 'Syncing PoB2...'
+            : pobUpdateExisting
+              ? `Update ${activeCharacter.name} (Keeps Campaign Quests)`
+              : 'Import as New Character'}
+        </button>
+      </form>
 
       {/* Visual Character Select Cards */}
       <section className="grimoire-card">
         <div className="card-header">
           <h2 className="card-title">
-            <Users size={19} /> Exile Character Select ({characters.length})
+            <Users size={19} /> Your Exile Roster ({characters.length})
           </h2>
         </div>
 
@@ -444,7 +444,7 @@ export function CharacterVault({
               <ClassCrest className={newClass} size={52} />
               <div>
                 <h2 className="card-title">
-                  <Plus size={19} /> Forge New Exile
+                  <Plus size={19} /> Forge New Exile Manually
                 </h2>
                 <p className="card-subtitle">Start tracking any of the 10 PoE 2 classes.</p>
               </div>
@@ -538,85 +538,6 @@ export function CharacterVault({
           </div>
         </form>
       </div>
-
-      {/* Import from Path of Building 2 (PoB2) / pobb.in */}
-      <form
-        className="grimoire-card highlight"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (!pobCode.trim()) return;
-          setImportingPob(true);
-          try {
-            await onImportPob(pobCode.trim(), {
-              name: pobName.trim() || undefined,
-              characterId: pobUpdateExisting ? activeCharacter.id : undefined,
-            });
-            setPobCode('');
-            setPobName('');
-          } finally {
-            setImportingPob(false);
-          }
-        }}
-      >
-        <div className="card-header">
-          <div>
-            <h2 className="card-title">
-              <Download size={19} /> Sync from Path of Building 2 / pobb.in
-            </h2>
-            <p className="card-subtitle">
-              Paste a <strong>https://pobb.in/...</strong> share link or raw PoB2 export code to import
-              Level, Stats, Resistances, Skill Gems &amp; Equipped Gear.
-            </p>
-          </div>
-          <div className="filter-row">
-            <button
-              type="button"
-              className={`pill-btn ${pobUpdateExisting ? 'active' : ''}`}
-              onClick={() => setPobUpdateExisting(true)}
-            >
-              Update {activeCharacter.name}
-            </button>
-            <button
-              type="button"
-              className={`pill-btn ${!pobUpdateExisting ? 'active' : ''}`}
-              onClick={() => setPobUpdateExisting(false)}
-            >
-              Add as New Exile
-            </button>
-          </div>
-        </div>
-        <div className="grid-2" style={{ marginBottom: 12 }}>
-          <label className="field-label">
-            pobb.in Link or PoB2 Export Code
-            <input
-              type="text"
-              className="ark-input"
-              placeholder="https://pobb.in/AbCdEf123456 or eNrt..."
-              value={pobCode}
-              onChange={(e) => setPobCode(e.target.value)}
-            />
-          </label>
-          <label className="field-label">
-            Character Name (optional)
-            <input
-              type="text"
-              className="ark-input"
-              maxLength={40}
-              placeholder="Leave blank to keep existing / PoB2 name"
-              value={pobName}
-              onChange={(e) => setPobName(e.target.value)}
-            />
-          </label>
-        </div>
-        <button type="submit" className="btn btn-gold btn-sm" disabled={importingPob || !pobCode.trim()}>
-          <Download size={14} />{' '}
-          {importingPob
-            ? 'Syncing PoB2...'
-            : pobUpdateExisting
-              ? `Update ${activeCharacter.name} from PoB2`
-              : 'Import as New Character'}
-        </button>
-      </form>
 
       {/* Accessible In-App Delete Confirmation Modal */}
       {pendingDelete && (

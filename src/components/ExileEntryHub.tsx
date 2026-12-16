@@ -1,41 +1,46 @@
 import { useState } from 'react';
-import { Download, ExternalLink, LogOut, Plus, Shield, Sparkles } from 'lucide-react';
-import { AttributeTriBar, ClassCrest, HERO_ARTWORK } from './PoEVisuals';
+import {
+  BookOpen,
+  Compass,
+  Download,
+  ExternalLink,
+  Flame,
+  Plus,
+  Sparkles,
+  Swords,
+} from 'lucide-react';
+import { AttributeTriBar, ClassCrest, HERO_ARTWORK, LifeEsGlobe, SpiritOrbGauge } from './PoEVisuals';
 import { POE2_CLASSES, getAscendanciesForClass } from '../data/classes';
 import { BUILD_GUIDES } from '../data/builds';
 import type {
+  AppMeta,
   AscendancyName,
   CharacterProfile,
   PoeClassName,
-  ProviderStatus,
-  SafeUser,
 } from '../types/poe2';
 
-interface ExileOnboardingProps {
-  user: SafeUser;
-  providers: ProviderStatus;
+interface ExileEntryHubProps {
+  meta: AppMeta;
+  initialError: string | null;
+  onImportPob: (code: string, options?: { name?: string }) => Promise<void>;
   onCreateCharacter: (
     payload: Omit<CharacterProfile, 'id' | 'source' | 'updatedAt'>,
   ) => Promise<void>;
-  onImportPob: (code: string, options?: { name?: string; characterId?: string }) => Promise<void>;
-  onLogout: () => Promise<void>;
+  onStartDemo: () => Promise<void>;
 }
 
-export function ExileOnboarding({
-  user,
-  providers,
-  onCreateCharacter,
+export function ExileEntryHub({
+  meta,
+  initialError,
   onImportPob,
-  onLogout,
-}: ExileOnboardingProps) {
-  // PoB2 Import is the default primary experience
-  const [mode, setMode] = useState<'pob' | 'create'>('pob');
-
-  // PoB2 import form
+  onCreateCharacter,
+  onStartDemo,
+}: ExileEntryHubProps) {
+  const [mode, setMode] = useState<'pob' | 'manual'>('pob');
   const [pobCode, setPobCode] = useState('');
   const [pobName, setPobName] = useState('');
 
-  // Manual create form
+  // Quick manual setup state
   const [name, setName] = useState('');
   const [className, setClassName] = useState<PoeClassName>('Ranger');
   const [ascendancy, setAscendancy] = useState<AscendancyName>('None');
@@ -46,12 +51,12 @@ export function ExileOnboarding({
   const [lightningRes, setLightningRes] = useState(25);
 
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError);
 
   async function handleImport(e: React.FormEvent) {
     e.preventDefault();
     if (!pobCode.trim()) {
-      setError('Paste your https://pobb.in/... share link or raw PoB2 export code first.');
+      setError('Paste your PoB2 Export Code (from poe.ninja) or https://pobb.in/... link first.');
       return;
     }
     setBusy(true);
@@ -59,7 +64,7 @@ export function ExileOnboarding({
     try {
       await onImportPob(pobCode.trim(), { name: pobName.trim() || undefined });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not import PoB2 build.');
+      setError(err instanceof Error ? err.message : 'Could not decode PoB2 export code.');
     } finally {
       setBusy(false);
     }
@@ -81,7 +86,7 @@ export function ExileOnboarding({
         ascendancy,
         level,
         currentAct,
-        league: providers.league,
+        league: meta.league,
         targetBuildId: matchedBuild,
         stats: {
           life: Math.max(90, 50 + level * 24),
@@ -104,63 +109,77 @@ export function ExileOnboarding({
 
   return (
     <main className="auth-gate" style={{ padding: '26px 18px' }}>
-      <div style={{ maxWidth: 980, width: '100%', display: 'flex', flexDirection: 'column', gap: 18 }}>
-        {/* Authenticated Steam Welcome Banner */}
+      <div style={{ maxWidth: 1060, width: '100%', display: 'flex', flexDirection: 'column', gap: 18 }}>
+        {/* Cinematic Brand Hero */}
         <section
           className="visual-hero-banner"
           style={{ backgroundImage: `url('${HERO_ARTWORK}')` }}
         >
           <div className="visual-hero-overlay">
             <div className="hud-row">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                {user.avatarUrl ? (
-                  <img
-                    src={user.avatarUrl}
-                    alt={`${user.displayName} avatar`}
-                    style={{
-                      width: 60,
-                      height: 60,
-                      borderRadius: 12,
-                      border: '2px solid var(--gold-bright)',
-                      objectFit: 'cover',
-                    }}
-                  />
-                ) : (
-                  <div className="ark-brand-crest" style={{ width: 56, height: 56 }}>
-                    <Shield size={26} />
-                  </div>
-                )}
-                <div>
-                  <div className="filter-row" style={{ marginBottom: 4 }}>
-                    <span className="badge badge-teal">
-                      Signed in via {user.authProvider.toUpperCase()}
-                    </span>
-                    {user.linkedProviders.steam.connected && (
-                      <span className="badge badge-gold">
-                        Steam ID {user.linkedProviders.steam.steamIdMasked}
-                      </span>
-                    )}
-                  </div>
-                  <h1 style={{ fontSize: '1.6rem', color: 'var(--gold-bright)' }}>
-                    Welcome, {user.displayName} — Sync Your Real PoE 2 Exile
-                  </h1>
-                  <p className="card-subtitle">
-                    Paste a <strong>pobb.in link</strong> or <strong>Path of Building 2 code</strong> to
-                    pull your real Class, Level, Life, ES, Resistances, Skill Gems &amp; Gear automatically.
-                  </p>
+              <div>
+                <div className="filter-row" style={{ marginBottom: 8 }}>
+                  <span className="badge badge-gold">
+                    <Sparkles size={13} /> Patch {meta.latestPatch} · {meta.league}
+                  </span>
+                  <span className="badge badge-teal">No Account Login Required</span>
                 </div>
+                <h1 className="hero-title">PoE2-ark</h1>
+                <p className="card-subtitle" style={{ fontSize: '0.98rem', maxWidth: 620 }}>
+                  Visual Path of Exile 2 Superapp — personalized 6-Act walkthrough, side quests, linked
+                  skill gems, mechanics simulator &amp; 1.0 patch tracker built around <strong>your character</strong>.
+                </p>
               </div>
+              <div className="hud-globes-group">
+                <LifeEsGlobe life={2150} energyShield={620} size={88} />
+                <SpiritOrbGauge spirit={100} maxSpirit={100} size={88} />
+              </div>
+            </div>
 
-              <button type="button" className="btn btn-sm" onClick={onLogout}>
-                <LogOut size={14} /> Sign Out
-              </button>
+            <div className="grid-4">
+              <div className="feature-visual-tile">
+                <div className="filter-row">
+                  <Compass size={16} color="#dfb863" />
+                  <strong style={{ fontSize: '0.85rem' }}>Exile’s Compass</strong>
+                </div>
+                <span style={{ fontSize: '0.76rem', color: 'var(--text-parchment)' }}>
+                  Live Life/Res HUD &amp; next-step priorities
+                </span>
+              </div>
+              <div className="feature-visual-tile">
+                <div className="filter-row">
+                  <BookOpen size={16} color="#4ec4b8" />
+                  <strong style={{ fontSize: '0.85rem' }}>Acts 1–6 + Atlas</strong>
+                </div>
+                <span style={{ fontSize: '0.76rem', color: 'var(--text-parchment)' }}>
+                  All 24 Passives, 100 Spirit &amp; boss cues
+                </span>
+              </div>
+              <div className="feature-visual-tile">
+                <div className="filter-row">
+                  <Swords size={16} color="#e85454" />
+                  <strong style={{ fontSize: '0.85rem' }}>Gem Socket Forge</strong>
+                </div>
+                <span style={{ fontSize: '0.76rem', color: 'var(--text-parchment)' }}>
+                  All 10 classes &amp; 26 Ascendancies
+                </span>
+              </div>
+              <div className="feature-visual-tile">
+                <div className="filter-row">
+                  <Flame size={16} color="#b084f7" />
+                  <strong style={{ fontSize: '0.85rem' }}>Codex &amp; 1.0 Patches</strong>
+                </div>
+                <span style={{ fontSize: '0.76rem', color: 'var(--text-parchment)' }}>
+                  Survival sim, currency orbs &amp; class meta
+                </span>
+              </div>
             </div>
           </div>
         </section>
 
-        {/* Primary Import & Setup Card */}
+        {/* Primary PoB2 Export Code Import Card */}
         <section className="grimoire-card highlight">
-          <div className="filter-row" style={{ justifyContent: 'space-between', marginBottom: 16 }}>
+          <div className="hud-row" style={{ marginBottom: 16 }}>
             <div className="filter-row">
               <button
                 type="button"
@@ -171,108 +190,144 @@ export function ExileOnboarding({
                 }}
               >
                 <Download size={13} style={{ marginRight: 5, verticalAlign: '-2px' }} />
-                ★ Import via Path of Building 2 / pobb.in (Recommended)
+                ★ Import My Real Character (PoB2 Code / pobb.in)
               </button>
               <button
                 type="button"
-                className={`pill-btn ${mode === 'create' ? 'active' : ''}`}
+                className={`pill-btn ${mode === 'manual' ? 'active' : ''}`}
                 onClick={() => {
-                  setMode('create');
+                  setMode('manual');
                   setError(null);
                 }}
               >
                 <Plus size={13} style={{ marginRight: 5, verticalAlign: '-2px' }} />
-                Quick Manual Setup
+                10-Second Manual Setup
               </button>
             </div>
 
-            {providers.gggOAuthConfigured && (
-              <a className="btn btn-sm btn-gold" href="/api/auth/ggg/start">
-                <Sparkles size={14} /> Connect GGG PoE 2 OAuth
-              </a>
-            )}
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                setError(null);
+                try {
+                  await onStartDemo();
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : 'Unable to start preview.');
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              Preview with Sample Exiles
+            </button>
           </div>
 
           {error && (
             <div className="boss-box" role="alert" style={{ marginBottom: 14 }}>
-              <strong>Import Notice:</strong> {error}
+              <strong>Notice:</strong> {error}
             </div>
           )}
 
           {mode === 'pob' ? (
             <form onSubmit={handleImport} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              {/* Visual 4-Step PoB2 Guide */}
+              <div>
+                <h2 className="card-title" style={{ marginBottom: 4 }}>
+                  How to Get Your PoB2 Export Code in 30 Seconds (Any Browser — Mac / Windows)
+                </h2>
+                <p className="card-subtitle">
+                  Grinding Gear Games keeps PoE 2 character profiles behind OAuth—using{' '}
+                  <strong>poe.ninja</strong> (which already has official GGG access) lets you copy your exact
+                  character code in seconds with zero app download.
+                </p>
+              </div>
+
               <div className="grid-4">
                 <div className="stat-tile">
-                  <span className="badge badge-gold" style={{ alignSelf: 'flex-start' }}>1. Open PoB2</span>
+                  <span className="badge badge-gold" style={{ alignSelf: 'flex-start' }}>
+                    Step 1 · Privacy
+                  </span>
                   <span style={{ fontSize: '0.8rem', color: 'var(--text-parchment)' }}>
-                    Launch{' '}
+                    Open{' '}
                     <a
-                      href="https://pathofbuilding.community/"
+                      href="https://www.pathofexile.com/my-account/privacy"
                       target="_blank"
                       rel="noreferrer"
                     >
-                      Path of Building 2 <ExternalLink size={11} style={{ verticalAlign: '-1px' }} />
+                      PoE Privacy Settings <ExternalLink size={11} style={{ verticalAlign: '-1px' }} />
                     </a>{' '}
-                    (free official community app).
+                    and make sure <strong>Hide Characters</strong> is unchecked.
                   </span>
                 </div>
+
                 <div className="stat-tile">
-                  <span className="badge badge-gold" style={{ alignSelf: 'flex-start' }}>2. Pull Character</span>
+                  <span className="badge badge-gold" style={{ alignSelf: 'flex-start' }}>
+                    Step 2 · Connect
+                  </span>
                   <span style={{ fontSize: '0.8rem', color: 'var(--text-parchment)' }}>
-                    Click <strong>Import/Export Build</strong> → sign in with your PoE/Steam account → import your Exile.
+                    Open{' '}
+                    <a href="https://poe.ninja/poe2" target="_blank" rel="noreferrer">
+                      poe.ninja/poe2 <ExternalLink size={11} style={{ verticalAlign: '-1px' }} />
+                    </a>{' '}
+                    → click <strong>Log in / Account</strong> and connect your Path of Exile account.
                   </span>
                 </div>
+
                 <div className="stat-tile">
-                  <span className="badge badge-gold" style={{ alignSelf: 'flex-start' }}>3. Share Link</span>
+                  <span className="badge badge-gold" style={{ alignSelf: 'flex-start' }}>
+                    Step 3 · Copy Code
+                  </span>
                   <span style={{ fontSize: '0.8rem', color: 'var(--text-parchment)' }}>
-                    Click <strong>Generate</strong> → <strong>Share (pobb.in)</strong> or <strong>Copy</strong> the raw code.
+                    Open your character profile on <strong>poe.ninja</strong> and click{' '}
+                    <strong>Copy PoB Code</strong> *(or copy a <code>pobb.in</code> link from PoB2 desktop)*.
                   </span>
                 </div>
+
                 <div className="stat-tile">
-                  <span className="badge badge-teal" style={{ alignSelf: 'flex-start' }}>4. Paste Here</span>
+                  <span className="badge badge-teal" style={{ alignSelf: 'flex-start' }}>
+                    Step 4 · Paste Below
+                  </span>
                   <span style={{ fontSize: '0.8rem', color: 'var(--text-parchment)' }}>
-                    We auto-import your <strong>Level, Stats, Resistances, Skill Gems &amp; Equipped Gear</strong>!
+                    Paste your code below to auto-import <strong>Class, Level, Life, ES, Spirit, Resistances, Gems &amp; Gear</strong>!
                   </span>
                 </div>
               </div>
 
               <label className="field-label">
-                Paste https://pobb.in/... Share Link OR Raw PoB2 Export Code
+                Paste PoB2 Export Code (from poe.ninja / PoB2) OR https://pobb.in/... Link
                 <textarea
                   className="ark-textarea"
                   rows={3}
                   required
-                  placeholder="https://pobb.in/AbCdEf123456   OR   eNrtW1tv2zYQf..."
+                  placeholder="eNrtW1tv2zYQf...   OR   https://pobb.in/AbCdEf123456"
                   value={pobCode}
                   onChange={(e) => setPobCode(e.target.value)}
                 />
               </label>
 
-              <label className="field-label" style={{ maxWidth: 360 }}>
-                Character Name Override (optional)
-                <input
-                  type="text"
-                  className="ark-input"
-                  maxLength={40}
-                  placeholder="Leave blank to use PoB2 character name"
-                  value={pobName}
-                  onChange={(e) => setPobName(e.target.value)}
-                />
-              </label>
+              <div className="hud-row">
+                <label className="field-label" style={{ flex: 1, maxWidth: 340 }}>
+                  Character Name (optional override)
+                  <input
+                    type="text"
+                    className="ark-input"
+                    maxLength={40}
+                    placeholder="Leave blank to use imported name"
+                    value={pobName}
+                    onChange={(e) => setPobName(e.target.value)}
+                  />
+                </label>
 
-              <div className="filter-row">
                 <button
                   type="submit"
                   className="btn btn-gold"
-                  style={{ padding: '11px 22px' }}
+                  style={{ padding: '12px 24px', alignSelf: 'flex-end' }}
                   disabled={busy || !pobCode.trim()}
                 >
-                  <Download size={16} /> {busy ? 'Decoding Your Exile...' : 'Import My Real Character'}
+                  <Download size={16} /> {busy ? 'Importing Your Exile...' : 'Import My Real Character'}
                 </button>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                  You can re-sync anytime as you level up without losing quest progress.
-                </span>
               </div>
             </form>
           ) : (
@@ -379,7 +434,7 @@ export function ExileOnboarding({
               <button
                 type="submit"
                 className="btn btn-gold"
-                style={{ alignSelf: 'flex-start', padding: '11px 20px' }}
+                style={{ alignSelf: 'flex-start', padding: '11px 22px' }}
                 disabled={busy || name.trim().length < 2}
               >
                 <Sparkles size={16} /> {busy ? 'Saving Your Exile...' : 'Start Guiding My Exile'}

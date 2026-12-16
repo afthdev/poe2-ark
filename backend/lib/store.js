@@ -23,6 +23,7 @@ export function createDefaultDemoCharacters() {
         lightningRes: 18,
         chaosRes: 0,
       },
+      pobData: null,
       completedQuests: [
         'act1_reach_clearfell',
         'act1_beira_rotten_pack',
@@ -36,7 +37,7 @@ export function createDefaultDemoCharacters() {
         'act2_ardura_caravan',
         'act2_trial_sekhemas',
       ],
-      notes: 'Just arrived in Act 2 desert. Need lightning resistance before Jamanra and should grab Kabala passive points.',
+      notes: 'Sample Act 2 Ranger Deadeye — needs Lightning Resistance before Jamanra.',
       updatedAt: new Date().toISOString(),
     },
     {
@@ -58,6 +59,7 @@ export function createDefaultDemoCharacters() {
         lightningRes: 68,
         chaosRes: 15,
       },
+      pobData: null,
       completedQuests: [
         'act1_reach_clearfell',
         'act1_beira_rotten_pack',
@@ -85,7 +87,7 @@ export function createDefaultDemoCharacters() {
         'act5_blighted_crypt',
         'act5_cistern_wheel',
       ],
-      notes: 'Preparing for the final confrontation with The Beast in Act 6 and early Waystone mapping.',
+      notes: 'Sample Act 6 Shadow Assassin preparing for The Beast and Endgame Waystones.',
       updatedAt: new Date().toISOString(),
     },
   ];
@@ -103,7 +105,6 @@ export class ArkStore {
 
     fs.mkdirSync(this.dataDir, { recursive: true });
     this.state = this.load();
-    this.oauthStates = new Map();
   }
 
   load() {
@@ -157,7 +158,7 @@ export class ArkStore {
     if (changed) this.persist();
   }
 
-  createSession(userId, ttlMs = 1000 * 60 * 60 * 24) {
+  createSession(userId, ttlMs = 1000 * 60 * 60 * 24 * 7) {
     this.pruneExpiredSessions();
     const sessionId = generateRandomToken(24);
     const csrfToken = generateRandomToken(24);
@@ -205,10 +206,6 @@ export class ArkStore {
     this.persist();
   }
 
-  /**
-   * Restores user & session state on a cold serverless instance using cryptographically
-   * verified JWT session claims and optional signed roster snapshot.
-   */
   hydrateFromStatelessClaims(claims, rosterSnapshot = null) {
     if (!claims?.uid || !claims?.sid || !claims?.csrf) return null;
     if (this.isSessionRevoked(claims.sid)) return null;
@@ -218,7 +215,7 @@ export class ArkStore {
       const hasRoster = Array.isArray(rosterSnapshot?.characters);
       const characters = hasRoster
         ? rosterSnapshot.characters
-        : claims.ap === 'demo'
+        : claims.md === 'demo'
           ? createDefaultDemoCharacters()
           : [];
       const activeCharacterId =
@@ -229,22 +226,16 @@ export class ArkStore {
 
       user = {
         id: claims.uid,
-        displayName: claims.dn || 'Exile Wanderer',
-        avatarUrl: claims.av || null,
-        authProvider: claims.ap || 'demo',
-        linkedProviders: {
-          steam: claims.st || null,
-          ggg: claims.gg || null,
-        },
-        gggToken: null,
+        displayName: claims.dn || 'Exile',
+        mode: claims.md || 'exile',
         activeCharacterId,
         characters,
+        rosterUpdatedAt: rosterSnapshot?.updatedAt || new Date().toISOString(),
         createdAt: new Date().toISOString(),
       };
       this.state.users[claims.uid] = user;
     } else if (
       Array.isArray(rosterSnapshot?.characters) &&
-      rosterSnapshot.characters.length > 0 &&
       rosterSnapshot.updatedAt &&
       (!user.rosterUpdatedAt || rosterSnapshot.updatedAt > user.rosterUpdatedAt)
     ) {
@@ -264,61 +255,21 @@ export class ArkStore {
     return { session, user };
   }
 
-  ensureDemoUser(userId = 'demo_exile') {
-    if (!this.state.users[userId]) {
-      const characters = createDefaultDemoCharacters();
-      this.state.users[userId] = {
-        id: userId,
-        displayName: 'Exile Wanderer',
-        avatarUrl: null,
-        authProvider: 'demo',
-        linkedProviders: {
-          steam: null,
-          ggg: null,
-        },
-        gggToken: null,
-        activeCharacterId: characters[0].id,
-        characters,
-        rosterUpdatedAt: new Date().toISOString(),
-        createdAt: new Date().toISOString(),
-      };
-      this.persist();
-    }
-    return this.state.users[userId];
-  }
+  createWorkspaceUser({ mode = 'exile', initialCharacters = [] } = {}) {
+    const userId = `exile_${generateRandomToken(10)}`;
+    const characters =
+      mode === 'demo'
+        ? createDefaultDemoCharacters()
+        : Array.isArray(initialCharacters)
+          ? initialCharacters
+          : [];
 
-  upsertSteamUser({ steamId, personaName, avatarUrl }) {
-    const userId = `steam_${steamId}`;
-    const existing = this.state.users[userId];
-    if (existing) {
-      existing.displayName = personaName || existing.displayName;
-      existing.avatarUrl = avatarUrl || existing.avatarUrl;
-      existing.linkedProviders.steam = {
-        steamId,
-        personaName: existing.displayName,
-        connectedAt: new Date().toISOString(),
-      };
-      this.persist();
-      return existing;
-    }
-
-    // Never inject fake demo characters onto a real Steam user account!
     const user = {
       id: userId,
-      displayName: personaName || `Steam Exile ${steamId.slice(-4)}`,
-      avatarUrl: avatarUrl || null,
-      authProvider: 'steam',
-      linkedProviders: {
-        steam: {
-          steamId,
-          personaName: personaName || `Steam Exile ${steamId.slice(-4)}`,
-          connectedAt: new Date().toISOString(),
-        },
-        ggg: null,
-      },
-      gggToken: null,
-      activeCharacterId: null,
-      characters: [],
+      displayName: mode === 'demo' ? 'Sample Roster' : 'My Exile Grimoire',
+      mode,
+      activeCharacterId: characters[0]?.id ?? null,
+      characters,
       rosterUpdatedAt: new Date().toISOString(),
       createdAt: new Date().toISOString(),
     };
@@ -327,103 +278,17 @@ export class ArkStore {
     return user;
   }
 
-  linkOrUpsertGggUser(existingUserId, { accountName, realm = 'poe2', accessToken, expiresAt, syncedCharacters = [] }) {
-    const userId = existingUserId || `ggg_${accountName.toLowerCase().replace(/[^a-z0-9_-]/g, '_')}`;
-    let user = this.state.users[userId];
-
-    if (!user) {
-      const initialChars = syncedCharacters.length > 0 ? syncedCharacters : [createDefaultDemoCharacters()[0]];
-      user = {
-        id: userId,
-        displayName: accountName,
-        avatarUrl: null,
-        authProvider: 'ggg',
-        linkedProviders: {
-          steam: null,
-          ggg: {
-            accountName,
-            realm,
-            connectedAt: new Date().toISOString(),
-          },
-        },
-        gggToken: { accessToken, expiresAt },
-        activeCharacterId: initialChars[0]?.id ?? null,
-        characters: initialChars,
-        rosterUpdatedAt: new Date().toISOString(),
-        createdAt: new Date().toISOString(),
-      };
-      this.state.users[userId] = user;
-    } else {
-      user.linkedProviders.ggg = {
-        accountName,
-        realm,
-        connectedAt: new Date().toISOString(),
-      };
-      user.gggToken = { accessToken, expiresAt };
-      if (syncedCharacters.length > 0) {
-        this.mergeSyncedCharacters(user, syncedCharacters);
-      }
-    }
-    this.persist();
-    return user;
-  }
-
-  mergeSyncedCharacters(user, syncedCharacters) {
-    const byName = new Map(user.characters.map((c) => [c.name.toLowerCase(), c]));
-    for (const incoming of syncedCharacters) {
-      const existing = byName.get(incoming.name.toLowerCase());
-      if (existing) {
-        existing.level = incoming.level;
-        existing.className = incoming.className;
-        existing.ascendancy = incoming.ascendancy;
-        existing.league = incoming.league;
-        existing.source = 'ggg';
-        existing.updatedAt = new Date().toISOString();
-      } else {
-        user.characters.unshift(incoming);
-      }
-    }
-    if (!user.activeCharacterId && user.characters[0]) {
-      user.activeCharacterId = user.characters[0].id;
-    }
-    user.rosterUpdatedAt = new Date().toISOString();
-    this.persist();
-  }
-
   getUser(userId) {
     return this.state.users[userId] || null;
   }
 
   getSafeUserView(user) {
     if (!user) return null;
-    const steamInfo = user.linkedProviders?.steam
-      ? {
-          connected: true,
-          personaName: user.linkedProviders.steam.personaName,
-          steamIdMasked: `***${String(user.linkedProviders.steam.steamId).slice(-4)}`,
-          connectedAt: user.linkedProviders.steam.connectedAt,
-        }
-      : { connected: false };
-
-    const gggInfo = user.linkedProviders?.ggg
-      ? {
-          connected: true,
-          accountName: user.linkedProviders.ggg.accountName,
-          realm: user.linkedProviders.ggg.realm,
-          connectedAt: user.linkedProviders.ggg.connectedAt,
-        }
-      : { connected: false };
-
     return {
       id: user.id,
       displayName: user.displayName,
-      avatarUrl: user.avatarUrl,
-      authProvider: user.authProvider,
+      mode: user.mode || 'exile',
       activeCharacterId: user.activeCharacterId,
-      linkedProviders: {
-        steam: steamInfo,
-        ggg: gggInfo,
-      },
     };
   }
 
@@ -439,7 +304,7 @@ export class ArkStore {
       level: payload.level ?? 1,
       currentAct: payload.currentAct ?? 1,
       league: payload.league || 'Conquerors of Wraeclast (1.0)',
-      source: payload.source === 'pob' ? 'pob' : payload.source === 'ggg' ? 'ggg' : 'manual',
+      source: payload.source === 'pob' ? 'pob' : payload.source === 'demo' ? 'demo' : 'manual',
       targetBuildId: payload.targetBuildId ?? null,
       stats: payload.stats || {
         life: Math.max(80, 50 + (payload.level ?? 1) * 18),
@@ -450,15 +315,15 @@ export class ArkStore {
         lightningRes: 20,
         chaosRes: 0,
       },
-      completedQuests: payload.completedQuests || [],
       pobData: payload.pobData || null,
+      completedQuests: payload.completedQuests || [],
       notes: payload.notes || '',
       updatedAt: new Date().toISOString(),
     };
 
     user.characters.unshift(char);
     user.activeCharacterId = char.id;
-    user.rosterUpdatedAt = new Date().toISOString();
+    user.rosterUpdatedAt = char.updatedAt;
     this.persist();
     return char;
   }
@@ -501,16 +366,5 @@ export class ArkStore {
     user.rosterUpdatedAt = new Date().toISOString();
     this.persist();
     return true;
-  }
-
-  saveOAuthState(state, payload, ttlMs = 10 * 60 * 1000) {
-    this.oauthStates.set(state, { ...payload, expiresAt: Date.now() + ttlMs });
-  }
-
-  consumeOAuthState(state) {
-    const item = this.oauthStates.get(state);
-    this.oauthStates.delete(state);
-    if (!item || item.expiresAt <= Date.now()) return null;
-    return item;
   }
 }

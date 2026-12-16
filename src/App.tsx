@@ -2,19 +2,19 @@ import { useEffect, useState } from 'react';
 import {
   BookOpen,
   Compass,
+  Download,
   Flame,
-  LogOut,
   MapPin,
+  RotateCcw,
   Shield,
   Swords,
   Users,
 } from 'lucide-react';
-import { AuthGate } from './components/AuthGate';
 import { BuildForge } from './components/BuildForge';
 import { CampaignWalkthrough } from './components/CampaignWalkthrough';
 import { CharacterVault } from './components/CharacterVault';
 import { CompassDashboard } from './components/CompassDashboard';
-import { ExileOnboarding } from './components/ExileOnboarding';
+import { ExileEntryHub } from './components/ExileEntryHub';
 import { MechanicsCodex } from './components/MechanicsCodex';
 import { PatchChronicles } from './components/PatchChronicles';
 import { ClassCrest } from './components/PoEVisuals';
@@ -23,19 +23,16 @@ import {
   deleteCharacter,
   fetchSession,
   importPobCharacter,
-  logoutSession,
-  startDemoSession,
-  syncGggCharacters,
+  resetWorkspaceSession,
+  startWorkspaceSession,
   updateCharacter,
 } from './services/api';
-import type { AppTab, CharacterProfile, ProviderStatus, SafeUser } from './types/poe2';
+import type { AppMeta, AppTab, CharacterProfile, WorkspaceUser } from './types/poe2';
 
-const DEFAULT_PROVIDERS: ProviderStatus = {
-  steamOpenIdEnabled: true,
-  steamWebApiConfigured: false,
-  gggOAuthConfigured: false,
+const DEFAULT_META: AppMeta = {
   latestPatch: '1.0.0c',
   league: 'Conquerors of Wraeclast (1.0)',
+  importMode: 'pob2',
 };
 
 const NAV_ITEMS: Array<{ id: AppTab; label: string; icon: typeof Compass }> = [
@@ -44,21 +41,20 @@ const NAV_ITEMS: Array<{ id: AppTab; label: string; icon: typeof Compass }> = [
   { id: 'builds', label: 'Build & Skill Forge', icon: Swords },
   { id: 'codex', label: 'Mechanics Codex', icon: BookOpen },
   { id: 'patches', label: 'Patch Chronicles', icon: Flame },
-  { id: 'vault', label: 'Steam & Roster', icon: Users },
+  { id: 'vault', label: 'My Roster & PoB2', icon: Users },
 ];
 
 export function App() {
   const [booting, setBooting] = useState(true);
-  const [authBusy, setAuthBusy] = useState(false);
-  const [user, setUser] = useState<SafeUser | null>(null);
-  const [providers, setProviders] = useState<ProviderStatus>(DEFAULT_PROVIDERS);
+  const [user, setUser] = useState<WorkspaceUser | null>(null);
+  const [meta, setMeta] = useState<AppMeta>(DEFAULT_META);
   const [characters, setCharacters] = useState<CharacterProfile[]>([]);
   const [activeCharacterId, setActiveCharacterId] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<AppTab>('compass');
   const [selectedAct, setSelectedAct] = useState<number>(1);
   const [focusedQuestId, setFocusedQuestId] = useState<string | null>(null);
-  const [authError, setAuthError] = useState<string | null>(null);
+  const [bootError, setBootError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ text: string; isError?: boolean } | null>(null);
 
   function showToast(text: string, isError = false) {
@@ -69,29 +65,10 @@ export function App() {
   }
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const errParam = params.get('authError');
-    const connectedParam = params.get('connected');
-    if (errParam) {
-      const errorMessages: Record<string, string> = {
-        ggg_not_configured:
-          'GGG OAuth credentials are not configured yet in backend/.env. Use Instant Demo or Steam OpenID.',
-        steam_verification_failed: 'Steam OpenID verification failed. Please try signing in again.',
-        invalid_steam_state: 'Steam login session expired. Please try again.',
-        invalid_ggg_state: 'PoE OAuth session expired. Please try again.',
-        ggg_token_failed: 'Could not complete GGG token exchange.',
-      };
-      setAuthError(errorMessages[errParam] || 'Authentication could not be completed.');
-      window.history.replaceState({}, '', window.location.pathname);
-    } else if (connectedParam) {
-      showToast(`Connected ${connectedParam.toUpperCase()} account successfully.`);
-      window.history.replaceState({}, '', window.location.pathname);
-    }
-
     fetchSession()
       .then((res) => {
-        setProviders(res.providers || DEFAULT_PROVIDERS);
-        if (res.authenticated && res.user && res.characters) {
+        setMeta(res.meta || DEFAULT_META);
+        if (res.active && res.user && res.characters) {
           setUser(res.user);
           setCharacters(res.characters);
           const activeId = res.user.activeCharacterId ?? res.characters[0]?.id ?? null;
@@ -101,8 +78,8 @@ export function App() {
         }
       })
       .catch(() => {
-        setAuthError(
-          'Could not reach the PoE2-ark backend (127.0.0.1:4178). Make sure `npm run backend` is running.',
+        setBootError(
+          'Could not reach the PoE2-ark backend. If running locally, make sure `npm run backend` is started.',
         );
       })
       .finally(() => setBooting(false));
@@ -112,33 +89,24 @@ export function App() {
     characters.find((c) => c.id === activeCharacterId) ?? characters[0] ?? null;
 
   async function handleStartDemo() {
-    setAuthBusy(true);
-    setAuthError(null);
-    try {
-      const res = await startDemoSession();
-      setProviders(res.providers || DEFAULT_PROVIDERS);
-      if (res.user && res.characters) {
-        setUser(res.user);
-        setCharacters(res.characters);
-        const activeId = res.user.activeCharacterId ?? res.characters[0]?.id ?? null;
-        setActiveCharacterId(activeId);
-        const char = res.characters.find((c) => c.id === activeId) ?? res.characters[0];
-        if (char) setSelectedAct(char.currentAct);
-        showToast('Welcome to PoE2-ark! Signed in with Demo Exiles.');
-      }
-    } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Unable to start session.');
-    } finally {
-      setAuthBusy(false);
+    const res = await startWorkspaceSession('demo');
+    setMeta(res.meta || DEFAULT_META);
+    if (res.user && res.characters) {
+      setUser(res.user);
+      setCharacters(res.characters);
+      const activeId = res.user.activeCharacterId ?? res.characters[0]?.id ?? null;
+      setActiveCharacterId(activeId);
+      const char = res.characters.find((c) => c.id === activeId) ?? res.characters[0];
+      if (char) setSelectedAct(char.currentAct);
+      showToast('Loaded sample Exiles. Import your own PoB2 code anytime!');
     }
   }
 
-  async function handleLogout() {
-    await logoutSession();
+  async function handleResetWorkspace() {
+    await resetWorkspaceSession();
     setUser(null);
     setCharacters([]);
     setActiveCharacterId(null);
-    // Clear client state cleanly via redirect
     window.location.href = '/';
   }
 
@@ -187,12 +155,15 @@ export function App() {
   ) {
     try {
       const res = await createCharacter(payload);
+      if (res.user) setUser(res.user);
       setCharacters(res.characters);
       setActiveCharacterId(res.activeCharacterId);
       setSelectedAct(payload.currentAct);
       showToast(`Created ${payload.name} and set as active Exile.`);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Could not create character.', true);
+      const message = err instanceof Error ? err.message : 'Could not create character.';
+      showToast(message, true);
+      throw err;
     }
   }
 
@@ -207,23 +178,13 @@ export function App() {
     }
   }
 
-  async function handleSyncGgg() {
-    try {
-      const res = await syncGggCharacters();
-      setCharacters(res.characters);
-      setActiveCharacterId(res.activeCharacterId);
-      showToast(`Synced ${res.syncedCount} PoE 2 characters from Grinding Gear Games.`);
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'GGG sync failed.', true);
-    }
-  }
-
   async function handleImportPob(
     code: string,
     options?: { name?: string; characterId?: string },
   ) {
     try {
       const res = await importPobCharacter(code, options);
+      if (res.user) setUser(res.user);
       setCharacters(res.characters);
       setActiveCharacterId(res.activeCharacterId);
       const imported = res.character;
@@ -256,31 +217,20 @@ export function App() {
           <h2 className="card-title" style={{ justifyContent: 'center' }}>
             Opening PoE2-ark Grimoire...
           </h2>
-          <p className="card-subtitle">Verifying your Exile session</p>
+          <p className="card-subtitle">Loading your Exile roster</p>
         </div>
       </main>
     );
   }
 
-  if (!user) {
-    return (
-      <AuthGate
-        providers={providers}
-        loading={authBusy}
-        authError={authError}
-        onStartDemo={handleStartDemo}
-      />
-    );
-  }
-
   if (!activeCharacter) {
     return (
-      <ExileOnboarding
-        user={user}
-        providers={providers}
-        onCreateCharacter={handleCreateCharacter}
+      <ExileEntryHub
+        meta={meta}
+        initialError={bootError}
         onImportPob={handleImportPob}
-        onLogout={handleLogout}
+        onCreateCharacter={handleCreateCharacter}
+        onStartDemo={handleStartDemo}
       />
     );
   }
@@ -295,7 +245,7 @@ export function App() {
           </div>
           <div>
             <div className="ark-brand-title">PoE2-ark</div>
-            <div className="ark-brand-sub">Patch {providers.latestPatch} Grimoire</div>
+            <div className="ark-brand-sub">Patch {meta.latestPatch} Grimoire</div>
           </div>
         </div>
 
@@ -341,7 +291,7 @@ export function App() {
                 <Icon size={17} />
                 <span>{item.label}</span>
                 {item.id === 'patches' && (
-                  <span className="ark-nav-badge">{providers.latestPatch}</span>
+                  <span className="ark-nav-badge">{meta.latestPatch}</span>
                 )}
               </button>
             );
@@ -350,22 +300,11 @@ export function App() {
 
         <div className="sidebar-footer">
           <div className="user-row">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-              {user.avatarUrl && (
-                <img
-                  src={user.avatarUrl}
-                  alt={user.displayName}
-                  style={{ width: 24, height: 24, borderRadius: 6, objectFit: 'cover' }}
-                />
-              )}
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {user.displayName}
-              </span>
-            </div>
-            <span className="badge badge-teal">{user.authProvider.toUpperCase()}</span>
+            <span>{user?.displayName || 'My Exile Grimoire'}</span>
+            <span className="badge badge-teal">{activeCharacter.source.toUpperCase()}</span>
           </div>
-          <button type="button" className="btn btn-sm" onClick={handleLogout}>
-            <LogOut size={14} /> Sign Out
+          <button type="button" className="btn btn-sm" onClick={handleResetWorkspace}>
+            <RotateCcw size={14} /> Import New / Reset
           </button>
         </div>
       </aside>
@@ -383,13 +322,13 @@ export function App() {
             </span>
           </div>
           <div className="topbar-right">
-            <span className="badge badge-spirit">{providers.league}</span>
+            <span className="badge badge-spirit">{meta.league}</span>
             <button
               type="button"
-              className="btn btn-sm"
+              className="btn btn-sm btn-gold"
               onClick={() => handleNavigate('vault')}
             >
-              {user.linkedProviders.steam.connected ? 'Steam Linked ✓' : 'Link Steam / GGG'}
+              <Download size={13} /> Sync PoB2 Code
             </button>
           </div>
         </header>
@@ -449,8 +388,7 @@ export function App() {
 
           {activeTab === 'vault' && (
             <CharacterVault
-              user={user}
-              providers={providers}
+              meta={meta}
               characters={characters}
               activeCharacter={activeCharacter}
               onSelectCharacter={handleSelectCharacter}
@@ -458,7 +396,6 @@ export function App() {
               onUpdateCharacter={handleUpdateById}
               onDeleteCharacter={handleDeleteCharacter}
               onImportPob={handleImportPob}
-              onSyncGgg={handleSyncGgg}
             />
           )}
         </main>

@@ -75,7 +75,7 @@ export interface CharacterProfile {
   level: number;
   currentAct: number; // 1-6 = Campaign Acts, 7 = Endgame Atlas
   league: string;
-  source: 'demo' | 'manual' | 'ggg' | 'pob';
+  source: 'demo' | 'manual' | 'pob';
   targetBuildId: string | null;
   stats: CharacterStats;
   pobData?: PobSnapshot | null;
@@ -84,46 +84,25 @@ export interface CharacterProfile {
   updatedAt: string;
 }
 
-export interface LinkedSteamProvider {
-  connected: boolean;
-  personaName?: string;
-  steamIdMasked?: string;
-  connectedAt?: string;
-}
-
-export interface LinkedGggProvider {
-  connected: boolean;
-  accountName?: string;
-  realm?: string;
-  connectedAt?: string;
-}
-
-export interface SafeUser {
+export interface WorkspaceUser {
   id: string;
   displayName: string;
-  avatarUrl: string | null;
-  authProvider: 'demo' | 'steam' | 'ggg';
+  mode: 'exile' | 'demo';
   activeCharacterId: string | null;
-  linkedProviders: {
-    steam: LinkedSteamProvider;
-    ggg: LinkedGggProvider;
-  };
 }
 
-export interface ProviderStatus {
-  steamOpenIdEnabled: boolean;
-  steamWebApiConfigured: boolean;
-  gggOAuthConfigured: boolean;
+export interface AppMeta {
   latestPatch: string;
   league: string;
+  importMode: 'pob2';
 }
 
 export interface SessionResponse {
-  authenticated: boolean;
+  active: boolean;
   csrfToken?: string;
-  user?: SafeUser;
+  user?: WorkspaceUser;
   characters?: CharacterProfile[];
-  providers: ProviderStatus;
+  meta: AppMeta;
 }
 
 export type PermanentBonusCategory =

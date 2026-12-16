@@ -1,4 +1,4 @@
-import type { CharacterProfile, SessionResponse } from '../types/poe2';
+import type { CharacterProfile, SessionResponse, WorkspaceUser } from '../types/poe2';
 
 let currentCsrfToken: string | null = null;
 
@@ -6,7 +6,7 @@ export function setCsrfToken(token: string | null) {
   currentCsrfToken = token;
 }
 
-export function clearClientAuthMemory() {
+export function clearClientSessionMemory() {
   currentCsrfToken = null;
 }
 
@@ -37,26 +37,31 @@ async function apiFetch<T>(
 }
 
 export async function fetchSession(): Promise<SessionResponse> {
-  const session = await apiFetch<SessionResponse>('/api/auth/session');
+  const session = await apiFetch<SessionResponse>('/api/session');
   setCsrfToken(session.csrfToken ?? null);
   return session;
 }
 
-export async function startDemoSession(): Promise<SessionResponse> {
-  const session = await apiFetch<SessionResponse>('/api/auth/demo', { method: 'POST' });
+export async function startWorkspaceSession(mode: 'exile' | 'demo' = 'demo'): Promise<SessionResponse> {
+  const session = await apiFetch<SessionResponse>('/api/session/start', {
+    method: 'POST',
+    body: JSON.stringify({ mode }),
+  });
   setCsrfToken(session.csrfToken ?? null);
   return session;
 }
 
-export async function logoutSession(): Promise<void> {
+export async function resetWorkspaceSession(): Promise<void> {
   try {
-    await apiFetch<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }, { requireCsrf: true });
+    await apiFetch<{ ok: boolean }>('/api/session/reset', { method: 'POST' }, { requireCsrf: true });
   } finally {
-    clearClientAuthMemory();
+    clearClientSessionMemory();
   }
 }
 
 export interface CharacterMutationResponse {
+  csrfToken?: string;
+  user?: WorkspaceUser;
   character?: CharacterProfile;
   activeCharacterId: string | null;
   characters: CharacterProfile[];
@@ -65,7 +70,7 @@ export interface CharacterMutationResponse {
 export async function createCharacter(
   payload: Omit<CharacterProfile, 'id' | 'source' | 'updatedAt'>,
 ): Promise<CharacterMutationResponse> {
-  return apiFetch<CharacterMutationResponse>(
+  const res = await apiFetch<CharacterMutationResponse>(
     '/api/characters',
     {
       method: 'POST',
@@ -73,6 +78,8 @@ export async function createCharacter(
     },
     { requireCsrf: true },
   );
+  if (res.csrfToken) setCsrfToken(res.csrfToken);
+  return res;
 }
 
 export async function updateCharacter(
@@ -99,19 +106,11 @@ export async function deleteCharacter(characterId: string): Promise<CharacterMut
   );
 }
 
-export async function syncGggCharacters(): Promise<CharacterMutationResponse & { syncedCount: number }> {
-  return apiFetch<CharacterMutationResponse & { syncedCount: number }>(
-    '/api/characters/sync-ggg',
-    { method: 'POST' },
-    { requireCsrf: true },
-  );
-}
-
 export async function importPobCharacter(
   code: string,
   options?: { name?: string; characterId?: string },
 ): Promise<CharacterMutationResponse> {
-  return apiFetch<CharacterMutationResponse>(
+  const res = await apiFetch<CharacterMutationResponse>(
     '/api/characters/import-pob',
     {
       method: 'POST',
@@ -123,4 +122,6 @@ export async function importPobCharacter(
     },
     { requireCsrf: true },
   );
+  if (res.csrfToken) setCsrfToken(res.csrfToken);
+  return res;
 }
